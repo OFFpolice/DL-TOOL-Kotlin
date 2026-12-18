@@ -14,6 +14,9 @@ import com.offpolice.dltool.data.DownloadRepository
 import com.offpolice.dltool.update.AppUpdateCheckResult
 import com.offpolice.dltool.update.AppUpdateInfo
 import com.offpolice.dltool.update.GitHubUpdateManager
+import com.offpolice.dltool.update.YtDlpUpdateCheckResult
+import com.offpolice.dltool.update.YtDlpUpdateInfo
+import com.offpolice.dltool.update.YtDlpUpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -300,6 +303,228 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // --- yt-dlp Update ---
+    val isYtDlpAutoCheckEnabled = MutableStateFlow(
+        sharedPrefs.getBoolean("yt_dlp_auto_check", true)
+    )
+    val ytDlpVersion = MutableStateFlow("")
+    val isYtDlpOverrideActive = MutableStateFlow(false)
+    val ytDlpUpdateInfo = MutableStateFlow<YtDlpUpdateInfo?>(null)
+    val isCheckingYtDlpUpdate = MutableStateFlow(false)
+    val isUpdatingYtDlp = MutableStateFlow(false)
+    val ytDlpUpdateProgress = MutableStateFlow(0f)
+    val ytDlpUpdateProgressText = MutableStateFlow("")
+    val showYtDlpUpdateDialog = MutableStateFlow(false)
+
+    fun setYtDlpAutoCheckEnabled(enabled: Boolean) {
+        isYtDlpAutoCheckEnabled.value = enabled
+        sharedPrefs.edit().putBoolean("yt_dlp_auto_check", enabled).apply()
+    }
+
+    fun openYtDlpUpdateDialog() {
+        if (ytDlpUpdateInfo.value != null) {
+            showYtDlpUpdateDialog.value = true
+        }
+    }
+
+    fun dismissYtDlpUpdateDialog() {
+        if (!isUpdatingYtDlp.value) {
+            showYtDlpUpdateDialog.value = false
+        }
+    }
+
+    private fun refreshYtDlpRuntimeState(applySavedOverride: Boolean) {
+        val context = getApplication<Application>()
+        ensurePythonStarted(context)
+        val py = Python.getInstance()
+        val downloaderModule = py.getModule("downloader")
+
+        if (applySavedOverride) {
+            val savedOverride = YtDlpUpdateManager.getActiveOverrideDir(context)
+            if (savedOverride != null) {
+                val res = downloaderModule.callAttr("set_override_path", savedOverride.absolutePath).asMap()
+                val ok = res[com.chaquo.python.PyObject.fromJava("success")]?.toBoolean() ?: false
+                if (!ok) {
+                    YtDlpUpdateManager.clearOverrideDir(context)
+                    isYtDlpOverrideActive.value = false
+                } else {
+                    isYtDlpOverrideActive.value = true
+                }
+            } else {
+                isYtDlpOverrideActive.value = false
+            }
+        }
+
+        val ver = downloaderModule.callAttr("get_yt_dlp_version")?.toString()?.trim().orEmpty()
+        if (ver.isNotEmpty()) {
+            ytDlpVersion.value = ver
+        }
+    }
+
+    fun checkYtDlpUpdate(isManual: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (isCheckingYtDlpUpdate.value) return@launch
+            isCheckingYtDlpUpdate.value = true
+            try {
+                try {
+                    refreshYtDlpRuntimeState(applySavedOverride = false)
+                } catch (_: Exception) {
+                }
+                val now = System.currentTimeMillis()
+                val checkTimeStr = formatCheckTime(now)
+                val currentVer = ytDlpVersion.value
+                val result = YtDlpUpdateManager.checkLatestRelease(
+                    currentVersion = currentVer,
+                    isOverrideActive = isYtDlpOverrideActive.value,
+                    lastCheckTime = checkTimeStr
+                )
+                when (result) {
+                    is YtDlpUpdateCheckResult.Success -> {
+                        sharedPrefs.edit().putLong("yt_dlp_last_check", now).apply()
+                        ytDlpUpdateInfo.value = result.info
+                        if (result.info.hasUpdate) {
+                            if (isManual) {
+                                showYtDlpUpdateDialog.value = true
+                            }
+                        } else if (isManual) {
+                            viewModelScope.launch(Dispatchers.Main) {
+                                Toast.makeText(
+                                    getApplication(),
+                                    "Установлена актуальная версия yt-dlp (${result.info.currentVersion.ifBlank { result.info.latestVersion }})",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                    is YtDlpUpdateCheckResult.Error -> {
+                        if (isManual) {
+                            viewModelScope.launch(Dispatchers.Main) {
+                                Toast.makeText(getApplication(), result.message, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            } finally {
+                isCheckingYtDlpUpdate.value = false
+            }
+        }
+    }
+
+    fun installYtDlpUpdate() {
+        val info = ytDlpUpdateInfo.value ?: return
+        val context = getApplication<Application>()
+        if (isUpdatingYtDlp.value) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            isUpdatingYtDlp.value = true
+            ytDlpUpdateProgress.value = 0f
+            ytDlpUpdateProgressText.value = "Подготовка обновления..."
+            try {
+                val installResult = YtDlpUpdateManager.downloadAndInstallUpdate(
+                    context = context,
+                    info = info
+                ) { progress, text ->
+                    ytDlpUpdateProgress.value = progress
+                    ytDlpUpdateProgressText.value = text
+                }
+
+                installResult.onSuccess { installed ->
+                    try {
+                        ensurePythonStarted(context)
+                        val py = Python.getInstance()
+                        val downloaderModule = py.getModule("downloader")
+                        val res = downloaderModule
+                            .callAttr("set_override_path", installed.overrideDir.absolutePath)
+                            .asMap()
+                        val ok = res[com.chaquo.python.PyObject.fromJava("success")]?.toBoolean() ?: false
+                        val loadedVer = res[com.chaquo.python.PyObject.fromJava("version")]?.toString()?.trim().orEmpty()
+                        val err = res[com.chaquo.python.PyObject.fromJava("error")]?.toString()
+                            ?: "Не удалось подключить обновлённый yt-dlp"
+
+                        if (ok) {
+                            YtDlpUpdateManager.commitBackupCleanup(installed.backupDir)
+                            val finalVer = loadedVer.ifBlank { installed.version }
+                            ytDlpVersion.value = finalVer
+                            isYtDlpOverrideActive.value = true
+                            ytDlpUpdateInfo.value = info.copy(
+                                currentVersion = finalVer,
+                                hasUpdate = false,
+                                isOverrideActive = true
+                            )
+                            sharedPrefs.edit().putString("yt_dlp_override_version", finalVer).apply()
+                            viewModelScope.launch(Dispatchers.Main) {
+                                showYtDlpUpdateDialog.value = false
+                                Toast.makeText(
+                                    context,
+                                    "yt-dlp обновлён до версии $finalVer",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } else {
+                            YtDlpUpdateManager.rollbackOverride(context, installed.backupDir)
+                            if (loadedVer.isNotEmpty()) ytDlpVersion.value = loadedVer
+                            viewModelScope.launch(Dispatchers.Main) {
+                                Toast.makeText(context, "Ошибка применения yt-dlp: $err", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    } catch (e: Exception) {
+                        YtDlpUpdateManager.rollbackOverride(context, installed.backupDir)
+                        viewModelScope.launch(Dispatchers.Main) {
+                            Toast.makeText(context, "Ошибка применения yt-dlp: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.onFailure { err ->
+                    viewModelScope.launch(Dispatchers.Main) {
+                        Toast.makeText(
+                            context,
+                            "Ошибка обновления yt-dlp: ${err.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            } finally {
+                isUpdatingYtDlp.value = false
+            }
+        }
+    }
+
+    fun resetYtDlpToBundled() {
+        val context = getApplication<Application>()
+        if (isUpdatingYtDlp.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ensurePythonStarted(context)
+                val py = Python.getInstance()
+                val downloaderModule = py.getModule("downloader")
+                val res = downloaderModule.callAttr("clear_override_path").asMap()
+                val bundledVer = res[com.chaquo.python.PyObject.fromJava("version")]?.toString()?.trim().orEmpty()
+                YtDlpUpdateManager.clearOverrideDir(context)
+                sharedPrefs.edit().remove("yt_dlp_override_version").apply()
+                isYtDlpOverrideActive.value = false
+                if (bundledVer.isNotEmpty()) ytDlpVersion.value = bundledVer
+                val prevInfo = ytDlpUpdateInfo.value
+                if (prevInfo != null && bundledVer.isNotEmpty()) {
+                    ytDlpUpdateInfo.value = prevInfo.copy(
+                        currentVersion = bundledVer,
+                        hasUpdate = GitHubUpdateManager.compareVersions(prevInfo.latestVersion, bundledVer) > 0,
+                        isOverrideActive = false
+                    )
+                }
+                viewModelScope.launch(Dispatchers.Main) {
+                    Toast.makeText(
+                        context,
+                        "Восстановлена встроенная версия yt-dlp${if (bundledVer.isNotEmpty()) " ($bundledVer)" else ""}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                viewModelScope.launch(Dispatchers.Main) {
+                    Toast.makeText(context, "Ошибка сброса yt-dlp: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     val allDownloads: StateFlow<List<DownloadItem>> = repository.allDownloads.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -307,12 +532,14 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     )
 
     init {
-        val context = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                ensurePythonStarted(context)
+                refreshYtDlpRuntimeState(applySavedOverride = true)
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+            if (sharedPrefs.getBoolean("yt_dlp_auto_check", true)) {
+                checkYtDlpUpdate(isManual = false)
             }
         }
 

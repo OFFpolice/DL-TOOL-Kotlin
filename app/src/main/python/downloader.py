@@ -1,5 +1,110 @@
+import importlib
 import os
+import sys
 import yt_dlp
+
+_ACTIVE_OVERRIDE_PATH = None
+
+
+def get_yt_dlp_version():
+    try:
+        return str(getattr(yt_dlp.version, "__version__", "") or "")
+    except Exception:
+        return ""
+
+
+def _purge_yt_dlp_modules():
+    for name in list(sys.modules.keys()):
+        if name == "yt_dlp" or name.startswith("yt_dlp."):
+            sys.modules.pop(name, None)
+    importlib.invalidate_caches()
+
+
+def _reimport_yt_dlp():
+    global yt_dlp
+    import yt_dlp as _new_yt_dlp
+    yt_dlp = _new_yt_dlp
+    return get_yt_dlp_version()
+
+
+def set_override_path(override_dir):
+    global _ACTIVE_OVERRIDE_PATH
+    try:
+        if not override_dir:
+            return clear_override_path()
+
+        norm_dir = os.path.abspath(str(override_dir))
+        init_file = os.path.join(norm_dir, "yt_dlp", "__init__.py")
+        if not os.path.isfile(init_file):
+            return {
+                "success": False,
+                "version": get_yt_dlp_version(),
+                "error": "В пакете отсутствует yt_dlp/__init__.py"
+            }
+
+        prev_override = _ACTIVE_OVERRIDE_PATH
+
+        if prev_override and prev_override in sys.path:
+            sys.path.remove(prev_override)
+        while norm_dir in sys.path:
+            sys.path.remove(norm_dir)
+        sys.path.insert(0, norm_dir)
+
+        try:
+            _purge_yt_dlp_modules()
+            ver = _reimport_yt_dlp()
+            mod_file = os.path.abspath(getattr(yt_dlp, "__file__", "") or "")
+            if not mod_file.startswith(norm_dir + os.sep):
+                raise RuntimeError("Загружена встроенная версия вместо обновлённой")
+            _ACTIVE_OVERRIDE_PATH = norm_dir
+            return {
+                "success": True,
+                "version": ver,
+                "error": ""
+            }
+        except Exception as load_err:
+            if norm_dir in sys.path:
+                sys.path.remove(norm_dir)
+            if prev_override and os.path.isfile(os.path.join(prev_override, "yt_dlp", "__init__.py")):
+                sys.path.insert(0, prev_override)
+                _ACTIVE_OVERRIDE_PATH = prev_override
+            else:
+                _ACTIVE_OVERRIDE_PATH = None
+            _purge_yt_dlp_modules()
+            fallback_ver = _reimport_yt_dlp()
+            return {
+                "success": False,
+                "version": fallback_ver,
+                "error": str(load_err)
+            }
+    except Exception as e:
+        return {
+            "success": False,
+            "version": get_yt_dlp_version(),
+            "error": str(e)
+        }
+
+
+def clear_override_path():
+    global _ACTIVE_OVERRIDE_PATH
+    try:
+        if _ACTIVE_OVERRIDE_PATH:
+            while _ACTIVE_OVERRIDE_PATH in sys.path:
+                sys.path.remove(_ACTIVE_OVERRIDE_PATH)
+        _ACTIVE_OVERRIDE_PATH = None
+        _purge_yt_dlp_modules()
+        ver = _reimport_yt_dlp()
+        return {
+            "success": True,
+            "version": ver,
+            "error": ""
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "version": get_yt_dlp_version(),
+            "error": str(e)
+        }
 
 def format_bytes_str(num_bytes):
     if not num_bytes or num_bytes <= 0:

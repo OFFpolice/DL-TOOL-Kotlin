@@ -57,6 +57,12 @@ class MainActivity : ComponentActivity() {
             val needsInstallPermission by viewModel.needsInstallPermission.collectAsState()
             val pendingInstallApkFile by viewModel.pendingInstallApkFile.collectAsState()
 
+            val showYtDlpUpdateDialog by viewModel.showYtDlpUpdateDialog.collectAsState()
+            val ytDlpUpdateInfo by viewModel.ytDlpUpdateInfo.collectAsState()
+            val isUpdatingYtDlp by viewModel.isUpdatingYtDlp.collectAsState()
+            val ytDlpUpdateProgress by viewModel.ytDlpUpdateProgress.collectAsState()
+            val ytDlpUpdateProgressText by viewModel.ytDlpUpdateProgressText.collectAsState()
+
             val installPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) {
@@ -94,6 +100,18 @@ class MainActivity : ComponentActivity() {
                                 GitHubUpdateManager.createInstallUnknownAppsIntent(context)
                             )
                         }
+                    )
+                }
+
+                if (showYtDlpUpdateDialog && ytDlpUpdateInfo != null) {
+                    val info = ytDlpUpdateInfo!!
+                    YtDlpUpdateDialog(
+                        updateInfo = info,
+                        isUpdating = isUpdatingYtDlp,
+                        updateProgress = ytDlpUpdateProgress,
+                        progressText = ytDlpUpdateProgressText,
+                        onDismiss = { viewModel.dismissYtDlpUpdateDialog() },
+                        onConfirmUpdate = { viewModel.installYtDlpUpdate() }
                     )
                 }
             }

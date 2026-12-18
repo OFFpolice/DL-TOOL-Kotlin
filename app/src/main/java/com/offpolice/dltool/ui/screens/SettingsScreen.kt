@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -70,6 +71,15 @@ fun SettingsScreen(
     val appUpdateInfo by viewModel.appUpdateInfo.collectAsState()
     val isCheckingAppUpdate by viewModel.isCheckingAppUpdate.collectAsState()
     val isDownloadingAppUpdate by viewModel.isDownloadingAppUpdate.collectAsState()
+
+    val isYtDlpAutoCheck by viewModel.isYtDlpAutoCheckEnabled.collectAsState()
+    val ytDlpVersion by viewModel.ytDlpVersion.collectAsState()
+    val isYtDlpOverrideActive by viewModel.isYtDlpOverrideActive.collectAsState()
+    val ytDlpUpdateInfo by viewModel.ytDlpUpdateInfo.collectAsState()
+    val isCheckingYtDlpUpdate by viewModel.isCheckingYtDlpUpdate.collectAsState()
+    val isUpdatingYtDlp by viewModel.isUpdatingYtDlp.collectAsState()
+    val ytDlpUpdateProgress by viewModel.ytDlpUpdateProgress.collectAsState()
+    val ytDlpUpdateProgressText by viewModel.ytDlpUpdateProgressText.collectAsState()
 
     Column(
         modifier = modifier
@@ -256,6 +266,273 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Проверить", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(AccentBlue.copy(alpha = 0.15f), shape = RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Terminal,
+                            contentDescription = "yt-dlp Auto Update",
+                            tint = AccentBlue,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Обновление yt-dlp",
+                            color = TextWhite,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Проверять обновления библиотеки yt-dlp на GitHub при запуске",
+                            color = TextGray,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Switch(
+                        checked = isYtDlpAutoCheck,
+                        onCheckedChange = { enabled ->
+                            viewModel.setYtDlpAutoCheckEnabled(enabled)
+                        },
+                        modifier = Modifier.testTag("ytdlp_update_auto_check_switch"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = TextWhite,
+                            checkedTrackColor = AccentBlue,
+                            uncheckedThumbColor = TextGray,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val hasYtDlpUpdate = ytDlpUpdateInfo?.hasUpdate == true
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(
+                                if (hasYtDlpUpdate) StatusGreen.copy(alpha = 0.15f) else LightBlue.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(10.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (hasYtDlpUpdate) Icons.Default.SystemUpdateAlt else Icons.Default.Code,
+                            contentDescription = "yt-dlp version",
+                            tint = if (hasYtDlpUpdate) StatusGreen else LightBlue,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "yt-dlp",
+                            color = TextWhite,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        if (hasYtDlpUpdate && ytDlpUpdateInfo != null) {
+                            Text(
+                                text = "Доступно: ${ytDlpUpdateInfo!!.latestVersion}" +
+                                    if (ytDlpVersion.isNotBlank()) " (сейчас: $ytDlpVersion)" else "",
+                                color = StatusGreen,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else {
+                            Text(
+                                text = "Версия: ${ytDlpVersion.ifBlank { "загрузка..." }}" +
+                                    if (isYtDlpOverrideActive) " • GitHub" else " • встроенная",
+                                color = TextGray,
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (!ytDlpUpdateInfo?.publishedAt.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Дата релиза: ${ytDlpUpdateInfo?.publishedAt}",
+                                color = TextGray.copy(alpha = 0.8f),
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (!ytDlpUpdateInfo?.lastCheckTime.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Проверено: ${ytDlpUpdateInfo?.lastCheckTime}",
+                                color = TextGray.copy(alpha = 0.7f),
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+
+                if (isCheckingYtDlpUpdate || isUpdatingYtDlp) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = AccentBlue,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = if (isUpdatingYtDlp) {
+                                    ytDlpUpdateProgressText.ifBlank { "Установка yt-dlp..." }
+                                } else {
+                                    "Проверка обновлений yt-dlp..."
+                                },
+                                fontSize = 12.sp,
+                                color = TextWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isUpdatingYtDlp) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${(ytDlpUpdateProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                                    fontSize = 12.sp,
+                                    color = LightBlue,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        if (isUpdatingYtDlp) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LinearProgressIndicator(
+                                progress = { ytDlpUpdateProgress.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                                color = AccentBlue,
+                                trackColor = MaterialTheme.colorScheme.background
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { viewModel.checkYtDlpUpdate(isManual = true) },
+                        enabled = !isCheckingYtDlpUpdate && !isUpdatingYtDlp,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextWhite),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("check_ytdlp_update_button"),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = TextWhite
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Проверить", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+
+                    if (ytDlpUpdateInfo?.hasUpdate == true) {
+                        Button(
+                            onClick = { viewModel.openYtDlpUpdateDialog() },
+                            enabled = !isCheckingYtDlpUpdate && !isUpdatingYtDlp,
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("open_ytdlp_update_button"),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = TextWhite
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Обновить", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextWhite)
+                        }
+                    }
+                }
+
+                if (isYtDlpOverrideActive) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TextButton(
+                        onClick = { viewModel.resetYtDlpToBundled() },
+                        enabled = !isCheckingYtDlpUpdate && !isUpdatingYtDlp,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .heightIn(min = 48.dp)
+                            .testTag("reset_ytdlp_button"),
+                        colors = ButtonDefaults.textButtonColors(contentColor = LightBlue)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Restore,
+                            contentDescription = "Сбросить yt-dlp",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Сбросить на встроенную версию",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }

@@ -388,7 +388,7 @@ object GitHubUpdateManager {
             .mapNotNull { part -> part.filter { it.isDigit() }.toIntOrNull() }
     }
 
-    private fun formatPublishedDate(isoString: String): String {
+    internal fun formatPublishedDate(isoString: String): String {
         if (isoString.isBlank()) return ""
         return try {
             val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
