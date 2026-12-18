@@ -1,10 +1,14 @@
 package com.offpolice.dltool.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +69,14 @@ fun SettingsScreen(
 
     val scrollState = rememberScrollState()
     val appVersion = remember(context) { GitHubUpdateManager.getCurrentVersionName(context) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.onNotificationPermissionGranted()
+        }
+    }
 
     val isAppAutoCheck by viewModel.isAppAutoCheckEnabled.collectAsState()
     val appUpdateInfo by viewModel.appUpdateInfo.collectAsState()
@@ -129,7 +141,18 @@ fun SettingsScreen(
 
                     Switch(
                         checked = isAppAutoCheck,
-                        onCheckedChange = { viewModel.setAppAutoCheckEnabled(it) },
+                        onCheckedChange = { enabled ->
+                            viewModel.setAppAutoCheckEnabled(enabled)
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!granted) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        },
                         modifier = Modifier.testTag("app_update_auto_check_switch"),
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = TextWhite,

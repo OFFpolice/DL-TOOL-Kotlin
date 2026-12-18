@@ -50,6 +50,7 @@ import com.offpolice.dltool.update.UpdateNotificationHelper
 class MainActivity : ComponentActivity() {
 
     private val viewModel: DownloadViewModel by viewModels()
+    private var skipSplashFromNotification = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNotificationIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_APP_UPDATE, false) == true) {
+            skipSplashFromNotification = true
             intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_APP_UPDATE)
             viewModel.openUpdateFromNotification()
         }
@@ -93,7 +95,7 @@ class MainActivity : ComponentActivity() {
             }
 
             MyApplicationTheme {
-                var showSplash by remember { mutableStateOf(true) }
+                var showSplash by remember { mutableStateOf(!skipSplashFromNotification) }
                 var requestedNotifPermission by remember { mutableStateOf(false) }
 
                 LaunchedEffect(showSplash) {

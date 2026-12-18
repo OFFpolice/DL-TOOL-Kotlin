@@ -25,8 +25,13 @@ object UpdateNotificationHelper {
 
     private const val PREFS_NAME = "dl_tool_prefs"
     private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_app_version"
-    private const val JOB_ID = 4102
-    private const val PERIODIC_INTERVAL_MS = 6L * 60L * 60L * 1000L
+    private const val KEY_JOB_CONFIG_VERSION = "update_job_config_version"
+    private const val CURRENT_JOB_CONFIG_VERSION = 2
+
+    private const val PERIODIC_JOB_ID = 4102
+    private const val ONE_OFF_JOB_ID = 4103
+    private const val PERIODIC_INTERVAL_MS = 30L * 60L * 1000L
+    private const val PERIODIC_FLEX_MS = 10L * 60L * 1000L
 
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -87,7 +92,7 @@ object UpdateNotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_update)
-            .setContentTitle("Доступна новая версия DL-TOOL")
+            .setContentTitle("Доступно обновление DL-TOOL")
             .setContentText("Вышла версия v$latestVersion. Нажмите, чтобы обновить приложение.")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
@@ -110,13 +115,36 @@ object UpdateNotificationHelper {
 
     fun schedulePeriodicCheck(context: Context) {
         val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
-        val alreadyScheduled = scheduler.allPendingJobs.any { it.id == JOB_ID }
-        if (alreadyScheduled) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val configVersion = prefs.getInt(KEY_JOB_CONFIG_VERSION, 0)
+        val existingJob = scheduler.allPendingJobs.firstOrNull { it.id == PERIODIC_JOB_ID }
+
+        if (existingJob != null && existingJob.isPersisted && configVersion == CURRENT_JOB_CONFIG_VERSION) {
+            return
+        }
+
+        val intervalMs = maxOf(PERIODIC_INTERVAL_MS, JobInfo.getMinPeriodMillis())
+        val flexMs = maxOf(PERIODIC_FLEX_MS, JobInfo.getMinFlexMillis()).coerceAtMost(intervalMs)
 
         val componentName = ComponentName(context, AppUpdateJobService::class.java)
-        val jobInfo = JobInfo.Builder(JOB_ID, componentName)
+        val jobInfo = JobInfo.Builder(PERIODIC_JOB_ID, componentName)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setPeriodic(PERIODIC_INTERVAL_MS)
+            .setPersisted(true)
+            .setPeriodic(intervalMs, flexMs)
+            .build()
+
+        if (scheduler.schedule(jobInfo) == JobScheduler.RESULT_SUCCESS) {
+            prefs.edit().putInt(KEY_JOB_CONFIG_VERSION, CURRENT_JOB_CONFIG_VERSION).apply()
+        }
+    }
+
+    fun scheduleImmediateBackgroundCheck(context: Context) {
+        val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+        val componentName = ComponentName(context, AppUpdateJobService::class.java)
+        val jobInfo = JobInfo.Builder(ONE_OFF_JOB_ID, componentName)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setMinimumLatency(5_000L)
+            .setPersisted(true)
             .build()
 
         scheduler.schedule(jobInfo)
@@ -124,6 +152,7 @@ object UpdateNotificationHelper {
 
     fun cancelPeriodicCheck(context: Context) {
         val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
-        scheduler.cancel(JOB_ID)
+        scheduler.cancel(PERIODIC_JOB_ID)
+        scheduler.cancel(ONE_OFF_JOB_ID)
     }
 }
