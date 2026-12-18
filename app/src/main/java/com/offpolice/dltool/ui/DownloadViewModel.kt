@@ -16,6 +16,7 @@ import com.offpolice.dltool.data.DownloadRepository
 import com.offpolice.dltool.update.AppUpdateCheckResult
 import com.offpolice.dltool.update.AppUpdateInfo
 import com.offpolice.dltool.update.GitHubUpdateManager
+import com.offpolice.dltool.update.UpdateNotificationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -182,12 +183,35 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     fun setAppAutoCheckEnabled(enabled: Boolean) {
         isAppAutoCheckEnabled.value = enabled
         sharedPrefs.edit().putBoolean("app_auto_check", enabled).apply()
+        val context = getApplication<Application>()
+        if (enabled) {
+            UpdateNotificationHelper.schedulePeriodicCheck(context)
+        } else {
+            UpdateNotificationHelper.cancelPeriodicCheck(context)
+        }
     }
 
     fun dismissAppUpdateDialog() {
         if (!isDownloadingAppUpdate.value) {
             showAppUpdateDialog.value = false
             needsInstallPermission.value = false
+        }
+    }
+
+    fun onNotificationPermissionGranted() {
+        val info = appUpdateInfo.value ?: return
+        if (info.hasUpdate && isAppAutoCheckEnabled.value) {
+            UpdateNotificationHelper.notifyIfNewVersion(getApplication(), info)
+        }
+    }
+
+    fun openUpdateFromNotification() {
+        val info = appUpdateInfo.value
+        if (info != null && info.hasUpdate) {
+            needsInstallPermission.value = false
+            showAppUpdateDialog.value = true
+        } else {
+            checkAppUpdate(isManual = true)
         }
     }
 
@@ -209,6 +233,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         appUpdateInfo.value = result.info
                         if (result.info.hasUpdate) {
                             if (isManual || isAppAutoCheckEnabled.value) {
+                                UpdateNotificationHelper.notifyIfNewVersion(getApplication(), result.info)
                                 needsInstallPermission.value = false
                                 showAppUpdateDialog.value = true
                             }
@@ -323,7 +348,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
+        UpdateNotificationHelper.ensureNotificationChannel(context)
         if (sharedPrefs.getBoolean("app_auto_check", true)) {
+            UpdateNotificationHelper.schedulePeriodicCheck(context)
             checkAppUpdate(isManual = false)
         }
     }

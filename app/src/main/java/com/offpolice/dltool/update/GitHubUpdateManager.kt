@@ -73,6 +73,61 @@ object GitHubUpdateManager {
         return normalizeVersion(pkgVersion?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME)
     }
 
+    fun sanitizeReleaseNotes(rawNotes: String): String {
+        if (rawNotes.isBlank()) return ""
+
+        val markdownLinkRegex = Regex("""\[([^\]]+)\]\((https?://[^)\s]+|www\.[^)\s]+)\)""", RegexOption.IGNORE_CASE)
+        val bareUrlRegex = Regex("""(?:https?://|ftp://|www\.)\S+""", RegexOption.IGNORE_CASE)
+        val inUrlSuffixRegex = Regex("""\s+(?:in|в)\s+(?:https?://|www\.)\S+""", RegexOption.IGNORE_CASE)
+        val changelogLineRegex = Regex("""^\s*(?:\*{0,2}\s*full\s+changelog\s*\*{0,2}|полный\s+список\s+изменений)\b.*$""", RegexOption.IGNORE_CASE)
+        val multiSpaceRegex = Regex("""[ \t]{2,}""")
+
+        val cleanedLines = rawNotes
+            .replace("\r\n", "\n")
+            .lines()
+            .mapNotNull { originalLine ->
+                if (changelogLineRegex.matches(originalLine)) {
+                    return@mapNotNull null
+                }
+
+                var line = originalLine
+                line = markdownLinkRegex.replace(line) { match ->
+                    val label = match.groupValues[1].trim()
+                    if (bareUrlRegex.containsMatchIn(label)) "" else label
+                }
+                line = inUrlSuffixRegex.replace(line, "")
+                line = bareUrlRegex.replace(line, "")
+                line = line.replace("()", "").replace("[]", "")
+                line = line.replace(Regex("""^\s*#+\s*"""), "")
+                line = multiSpaceRegex.replace(line, " ").trim()
+
+                if (line.equals("Подробнее:", ignoreCase = true) ||
+                    line.equals("Ссылки:", ignoreCase = true) ||
+                    line.equals("Ссылка:", ignoreCase = true) ||
+                    line == "*" || line == "-" || line == "•"
+                ) {
+                    return@mapNotNull null
+                }
+
+                line
+            }
+
+        val result = StringBuilder()
+        var previousBlank = true
+        for (line in cleanedLines) {
+            if (line.isBlank()) {
+                if (!previousBlank) {
+                    result.append('\n')
+                    previousBlank = true
+                }
+            } else {
+                result.append(line).append('\n')
+                previousBlank = false
+            }
+        }
+        return result.toString().trim()
+    }
+
     suspend fun checkLatestRelease(
         repository: String = BuildConfig.GITHUB_REPO,
         lastCheckTime: String,
@@ -112,7 +167,7 @@ object GitHubUpdateManager {
             val tagName = json.optString("tag_name", "").trim()
             val latestVer = normalizeVersion(tagName.ifEmpty { currentVer })
             val releaseTitle = json.optString("name", tagName).ifBlank { "Версия $latestVer" }
-            val releaseNotes = json.optString("body", "").trim()
+            val releaseNotes = sanitizeReleaseNotes(json.optString("body", ""))
             val publishedRaw = json.optString("published_at", "")
             val publishedAt = formatPublishedDate(publishedRaw)
 

@@ -31,4 +31,21 @@ class ExampleUnitTest {
     assertEquals("1.0.0", GitHubUpdateManager.normalizeVersion(""))
     assertTrue(GitHubUpdateManager.getCurrentVersionName(null).isNotBlank())
   }
+
+  @Test
+  fun releaseNotesSanitization_removesAllLinks() {
+    val raw = """
+      ## What's Changed
+      * Исправлена загрузка видео by @OFFpolice in https://github.com/OFFpolice/DL-TOOL/pull/12
+      * Новый [дизайн окна](https://example.com/details)
+      Подробнее: https://telegram.me/BroadcastOFF
+      **Full Changelog**: https://github.com/OFFpolice/DL-TOOL/compare/v1.0.0...v1.0.1
+    """.trimIndent()
+    val cleaned = GitHubUpdateManager.sanitizeReleaseNotes(raw)
+    assertFalse(cleaned.contains("http"))
+    assertFalse(cleaned.contains("www."))
+    assertFalse(cleaned.contains("Full Changelog"))
+    assertTrue(cleaned.contains("Исправлена загрузка видео"))
+    assertTrue(cleaned.contains("Новый дизайн окна"))
+  }
 }

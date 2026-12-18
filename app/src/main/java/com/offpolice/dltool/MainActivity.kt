@@ -1,5 +1,9 @@
 package com.offpolice.dltool
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -36,18 +40,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.offpolice.dltool.ui.DownloadViewModel
 import com.offpolice.dltool.ui.screens.*
 import com.offpolice.dltool.ui.theme.*
 import com.offpolice.dltool.update.GitHubUpdateManager
+import com.offpolice.dltool.update.UpdateNotificationHelper
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: DownloadViewModel by viewModels()
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_APP_UPDATE, false) == true) {
+            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_APP_UPDATE)
+            viewModel.openUpdateFromNotification()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleNotificationIntent(intent)
         setContent {
             val context = LocalContext.current
             val showAppUpdateDialog by viewModel.showAppUpdateDialog.collectAsState()
@@ -64,8 +84,30 @@ class MainActivity : ComponentActivity() {
                 viewModel.retryInstallPendingApk()
             }
 
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    viewModel.onNotificationPermissionGranted()
+                }
+            }
+
             MyApplicationTheme {
                 var showSplash by remember { mutableStateOf(true) }
+                var requestedNotifPermission by remember { mutableStateOf(false) }
+
+                LaunchedEffect(showSplash) {
+                    if (!showSplash && !requestedNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        requestedNotifPermission = true
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
 
                 Crossfade(
                     targetState = showSplash,
