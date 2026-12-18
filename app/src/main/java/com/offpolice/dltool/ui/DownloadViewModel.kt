@@ -580,8 +580,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
 
             val hash = url.md5()
-            currentHash = hash
-            val filename = "$hash.${option.ext}"
+            val uniqueSuffix = (System.currentTimeMillis() % 100000L).toString()
+            val baseName = "${hash}_$uniqueSuffix"
+            currentHash = baseName
+            val filename = "$baseName.${option.ext}"
             var targetFolder = downloadFolder.value
             if (targetFolder.isEmpty()) {
                 targetFolder = DEFAULT_DOWNLOAD_PATH
@@ -601,6 +603,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
             var success = false
             var extractedTitle = info.title
+            var actualFilePath = fullFilePath
+            var actualFileSize = 0L
             var errorMessage = "Неизвестная ошибка"
 
             try {
@@ -613,6 +617,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 success = resultMap[com.chaquo.python.PyObject.fromJava("success")]?.toBoolean() ?: false
                 val pyTitle = resultMap[com.chaquo.python.PyObject.fromJava("title")]?.toString() ?: ""
                 if (pyTitle.isNotEmpty()) extractedTitle = pyTitle
+                val pyFilePath = resultMap[com.chaquo.python.PyObject.fromJava("filepath")]?.toString() ?: ""
+                if (pyFilePath.isNotEmpty()) {
+                    actualFilePath = pyFilePath
+                    currentFilePath = pyFilePath
+                }
+                val pyFileSize = resultMap[com.chaquo.python.PyObject.fromJava("filesize")]?.toLong() ?: 0L
+                actualFileSize = if (pyFileSize > 0L) pyFileSize else java.io.File(actualFilePath).let { if (it.exists()) it.length() else 0L }
                 errorMessage = resultMap[com.chaquo.python.PyObject.fromJava("error")]?.toString() ?: "Ошибка yt-dlp"
             } catch (e: Exception) {
                 success = false
@@ -620,7 +631,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
 
             if (listener.cancelledFlag || errorMessage == "DOWNLOAD_CANCELLED") {
-                deletePartialFiles(targetFolder, hash, fullFilePath)
+                deletePartialFiles(targetFolder, baseName, actualFilePath)
                 repository.deleteDownloadById(dbId)
                 return@launch
             }
@@ -629,8 +640,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 try {
                     MediaScannerConnection.scanFile(
                         getApplication(),
-                        arrayOf(fullFilePath),
-                        arrayOf("video/*", "audio/*"),
+                        arrayOf(actualFilePath),
+                        null,
                         null
                     )
                 } catch (e: Exception) {
@@ -656,10 +667,14 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
             val updatedStatus = if (success) "COMPLETED" else "FAILED"
             val finalTitle = if (extractedTitle.isNotEmpty()) extractedTitle else "Видео $hash"
+            val finalFileName = java.io.File(actualFilePath).name.ifEmpty { filename }
             val currentItem = allDownloads.value.find { it.id == dbId } ?: dbItem.copy(id = dbId)
             repository.updateDownload(currentItem.copy(
                 status = updatedStatus,
-                title = finalTitle
+                title = finalTitle,
+                filename = finalFileName,
+                filePath = actualFilePath,
+                fileSize = actualFileSize
             ))
         }
     }
@@ -710,6 +725,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             val dbId = repository.insertDownload(dbItem).toInt()
 
             var success = false
+            var fileSize = 0L
             var errorMessage = "Не удалось сохранить обложку"
 
             try {
@@ -722,13 +738,26 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         input.copyTo(output)
                     }
                 }
-                success = java.io.File(fullFilePath).length() > 0
+                val savedFile = java.io.File(fullFilePath)
+                fileSize = if (savedFile.exists()) savedFile.length() else 0L
+                success = fileSize > 0L
+                if (success) {
+                    try {
+                        MediaScannerConnection.scanFile(
+                            getApplication(),
+                            arrayOf(fullFilePath),
+                            null,
+                            null
+                        )
+                    } catch (_: Exception) {}
+                }
             } catch (e: Exception) {
                 errorMessage = e.localizedMessage ?: "Ошибка скачивания"
             }
 
             val savedItem = dbItem.copy(
                 id = dbId,
+                fileSize = fileSize,
                 status = if (success) "COMPLETED" else "FAILED"
             )
             repository.updateDownload(savedItem)

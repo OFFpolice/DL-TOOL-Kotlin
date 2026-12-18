@@ -209,9 +209,38 @@ def download_video(url, download_path, filename, format_id="best[ext=mp4]/best",
             # Download and extract info
             info = ydl.extract_info(url, download=True)
             title = info.get('title', 'Видео') if info else 'Видео'
+
+            actual_path = outtmpl
+            if info:
+                req_downloads = info.get('requested_downloads') or []
+                for dl in req_downloads:
+                    fp = dl.get('filepath')
+                    if fp and os.path.exists(fp):
+                        actual_path = fp
+                        break
+                if not os.path.exists(actual_path):
+                    try:
+                        prepared = ydl.prepare_filename(info)
+                        if prepared and os.path.exists(prepared):
+                            actual_path = prepared
+                    except Exception:
+                        pass
+
+            if not os.path.exists(actual_path) and os.path.isdir(download_path):
+                base_prefix = os.path.splitext(filename)[0]
+                for entry in os.listdir(download_path):
+                    if entry.startswith(base_prefix) and not entry.endswith(('.part', '.ytdl')):
+                        candidate = os.path.join(download_path, entry)
+                        if os.path.isfile(candidate):
+                            actual_path = candidate
+                            break
+
+            actual_size = os.path.getsize(actual_path) if os.path.exists(actual_path) else 0
             return {
                 "success": True,
                 "title": title,
+                "filepath": actual_path,
+                "filesize": int(actual_size),
                 "error": ""
             }
     except Exception as e:
