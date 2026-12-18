@@ -75,33 +75,6 @@ fun VideoInfoDialog(
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Предпросмотр",
-                    color = TextWhite,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                IconButton(
-                    onClick = { dismissSheet() },
-                    modifier = Modifier.testTag("close_preview_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Закрыть",
-                        tint = TextGray,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
             // Video Info Preview Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
