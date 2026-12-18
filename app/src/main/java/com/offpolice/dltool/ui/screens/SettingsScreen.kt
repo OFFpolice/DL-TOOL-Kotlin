@@ -1,14 +1,14 @@
 package com.offpolice.dltool.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.offpolice.dltool.notifications.NotificationChannels
 import com.offpolice.dltool.ui.DownloadViewModel
 import com.offpolice.dltool.ui.theme.*
 import com.offpolice.dltool.update.GitHubUpdateManager
@@ -36,11 +40,27 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val savedFolder by viewModel.downloadFolder.collectAsState()
     var showFolderPickerDialog by remember { mutableStateOf(false) }
 
     val defaultPath = remember { DownloadViewModel.DEFAULT_DOWNLOAD_PATH }
     val isDefault = savedFolder == defaultPath
+
+    var systemNotificationsAllowed by remember {
+        mutableStateOf(NotificationChannels.hasNotificationPermission(context))
+    }
+    var showPermissionRationaleDialog by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                systemNotificationsAllowed = NotificationChannels.hasNotificationPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val safLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -51,8 +71,7 @@ fun SettingsScreen(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-            } catch (e: Exception) {
-                // ignore
+            } catch (_: Exception) {
             }
 
             val path = uri.path ?: uri.toString()
@@ -73,12 +92,36 @@ fun SettingsScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        context.getSharedPreferences(NotificationChannels.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(NotificationChannels.KEY_NOTIF_PERMISSION_ASKED, true)
+            .apply()
+        systemNotificationsAllowed = NotificationChannels.hasNotificationPermission(context)
         if (granted) {
             viewModel.onNotificationPermissionGranted()
         }
     }
 
+    fun requestNotificationPermissionOrOpenSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationChannels.isRuntimePermissionGranted(context)
+        ) {
+            val prefs = context.getSharedPreferences(NotificationChannels.PREFS_NAME, Context.MODE_PRIVATE)
+            val alreadyAsked = prefs.getBoolean(NotificationChannels.KEY_NOTIF_PERMISSION_ASKED, false)
+            if (NotificationChannels.shouldShowRationale(context)) {
+                showPermissionRationaleDialog = true
+            } else if (!alreadyAsked) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                NotificationChannels.openSystemNotificationSettings(context)
+            }
+        } else if (!NotificationChannels.hasNotificationPermission(context)) {
+            NotificationChannels.openSystemNotificationSettings(context)
+        }
+    }
+
     val isAppAutoCheck by viewModel.isAppAutoCheckEnabled.collectAsState()
+    val isDownloadNotificationsEnabled by viewModel.isDownloadNotificationsEnabled.collectAsState()
     val appUpdateInfo by viewModel.appUpdateInfo.collectAsState()
     val isCheckingAppUpdate by viewModel.isCheckingAppUpdate.collectAsState()
     val isDownloadingAppUpdate by viewModel.isDownloadingAppUpdate.collectAsState()
@@ -143,14 +186,8 @@ fun SettingsScreen(
                         checked = isAppAutoCheck,
                         onCheckedChange = { enabled ->
                             viewModel.setAppAutoCheckEnabled(enabled)
-                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (!granted) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
+                            if (enabled && !NotificationChannels.hasNotificationPermission(context)) {
+                                requestNotificationPermissionOrOpenSettings()
                             }
                         },
                         modifier = Modifier.testTag("app_update_auto_check_switch"),
@@ -261,7 +298,7 @@ fun SettingsScreen(
                     onClick = { viewModel.checkAppUpdate(isManual = true) },
                     enabled = !isCheckingAppUpdate && !isDownloadingAppUpdate,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TextWhite),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -291,12 +328,132 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(
+                                if (systemNotificationsAllowed) StatusGreen.copy(alpha = 0.15f)
+                                else AccentBlue.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(10.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (systemNotificationsAllowed) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                            contentDescription = "Статус уведомлений",
+                            tint = if (systemNotificationsAllowed) StatusGreen else LightBlue,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Уведомления о загрузках",
+                            color = TextWhite,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (systemNotificationsAllowed) {
+                                "Прогресс скачивания и готовые файлы в шторке"
+                            } else {
+                                "Системное разрешение отключено — включите в настройках"
+                            },
+                            color = if (systemNotificationsAllowed) TextGray else LightBlue,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Switch(
+                        checked = isDownloadNotificationsEnabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.setDownloadNotificationsEnabled(enabled)
+                            if (enabled && !NotificationChannels.hasNotificationPermission(context)) {
+                                requestNotificationPermissionOrOpenSettings()
+                            }
+                        },
+                        modifier = Modifier.testTag("download_notifications_switch"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = TextWhite,
+                            checkedTrackColor = AccentBlue,
+                            uncheckedThumbColor = TextGray,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (!systemNotificationsAllowed) {
+                    Button(
+                        onClick = { requestNotificationPermissionOrOpenSettings() },
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("enable_system_notifications_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = TextWhite,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Разрешить уведомления", color = TextWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                OutlinedButton(
+                    onClick = { NotificationChannels.openSystemNotificationSettings(context) },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextWhite),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("system_notification_settings_button"),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = LightBlue
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Каналы и звук в системе", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .padding(20.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.background,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -351,7 +508,8 @@ fun SettingsScreen(
                         onClick = { showFolderPickerDialog = true },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .height(48.dp)
+                            .testTag("browse_folder_button"),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -374,9 +532,10 @@ fun SettingsScreen(
                         onClick = { safLauncher.launch(null) },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .height(48.dp)
+                            .testTag("system_folder_picker_button"),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = TextWhite),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(
@@ -399,7 +558,10 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(
                         onClick = { viewModel.restoreDefaultFolder() },
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .heightIn(min = 48.dp)
+                            .testTag("reset_folder_button"),
                         colors = ButtonDefaults.textButtonColors(contentColor = LightBlue)
                     ) {
                         Icon(
@@ -417,6 +579,55 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showPermissionRationaleDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionRationaleDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = {
+                Text(
+                    text = "Разрешение на уведомления",
+                    color = TextWhite,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Уведомления нужны, чтобы вы видели прогресс скачивания в фоне, могли сразу открыть готовый файл и не пропускали новые версии DL-TOOL.",
+                    color = TextGray,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPermissionRationaleDialog = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Продолжить", color = TextWhite, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showPermissionRationaleDialog = false },
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Отмена", color = TextGray)
+                }
+            }
+        )
     }
 
     if (showFolderPickerDialog) {

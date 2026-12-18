@@ -60,6 +60,16 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="com.offpolice.dltool.notifications.DownloadNotificationActionReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.offpolice.dltool.action.CANCEL_DOWNLOAD" />
+                <action android:name="com.offpolice.dltool.action.DISMISS_UPDATE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -13,6 +13,9 @@ import com.offpolice.dltool.BuildConfig
 import com.offpolice.dltool.data.AppDatabase
 import com.offpolice.dltool.data.DownloadItem
 import com.offpolice.dltool.data.DownloadRepository
+import com.offpolice.dltool.notifications.ActiveDownloadController
+import com.offpolice.dltool.notifications.DownloadNotificationHelper
+import com.offpolice.dltool.notifications.NotificationChannels
 import com.offpolice.dltool.update.AppUpdateCheckResult
 import com.offpolice.dltool.update.AppUpdateInfo
 import com.offpolice.dltool.update.GitHubUpdateManager
@@ -76,11 +79,27 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private var currentDbId: Int? = null
     private var currentHash: String? = null
     private var currentProgressListener: PyDownloadProgressListener? = null
+    private val cancelCallback: () -> Unit = {
+        viewModelScope.launch(Dispatchers.Main) {
+            cancelDownload()
+        }
+    }
+
+    val requestedTabNavigation = MutableStateFlow<Int?>(null)
+
+    fun requestNavigateToTab(tab: Int) {
+        requestedTabNavigation.value = tab
+    }
+
+    fun consumeTabNavigation() {
+        requestedTabNavigation.value = null
+    }
 
     fun cancelDownload() {
         currentProgressListener?.cancelledFlag = true
         activeDownloadJob?.cancel()
         activeDownloadJob = null
+        DownloadNotificationHelper.cancelProgressNotification(getApplication())
 
         val filePath = currentFilePath
         val folder = downloadFolder.value
@@ -167,7 +186,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return sdf.format(java.util.Date(timeMs))
     }
 
-    // --- App Update ---
+    // --- Notifications & App Update ---
+    val isDownloadNotificationsEnabled = MutableStateFlow(
+        sharedPrefs.getBoolean(NotificationChannels.KEY_DOWNLOAD_NOTIFICATIONS_ENABLED, true)
+    )
     val isAppAutoCheckEnabled = MutableStateFlow(
         sharedPrefs.getBoolean("app_auto_check", true)
     )
@@ -179,6 +201,14 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     val showAppUpdateDialog = MutableStateFlow(false)
     val needsInstallPermission = MutableStateFlow(false)
     val pendingInstallApkFile = MutableStateFlow<File?>(null)
+
+    fun setDownloadNotificationsEnabled(enabled: Boolean) {
+        isDownloadNotificationsEnabled.value = enabled
+        sharedPrefs.edit().putBoolean(NotificationChannels.KEY_DOWNLOAD_NOTIFICATIONS_ENABLED, enabled).apply()
+        if (!enabled) {
+            DownloadNotificationHelper.cancelProgressNotification(getApplication())
+        }
+    }
 
     fun setAppAutoCheckEnabled(enabled: Boolean) {
         isAppAutoCheckEnabled.value = enabled
@@ -206,6 +236,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openUpdateFromNotification() {
+        UpdateNotificationHelper.cancelUpdateNotification(getApplication())
         val info = appUpdateInfo.value
         if (info != null && info.hasUpdate) {
             needsInstallPermission.value = false
@@ -264,6 +295,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     fun downloadAndInstallAppUpdate() {
         val info = appUpdateInfo.value ?: return
         val context = getApplication<Application>()
+        UpdateNotificationHelper.cancelUpdateNotification(context)
 
         val existingApk = pendingInstallApkFile.value
         if (existingApk != null && existingApk.exists()) {
@@ -340,6 +372,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     init {
         val context = getApplication<Application>()
+        ActiveDownloadController.registerCancelHandler(cancelCallback)
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 ensurePythonStarted(context)
@@ -348,11 +381,17 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        UpdateNotificationHelper.ensureNotificationChannel(context)
+        NotificationChannels.ensureAllChannels(context)
+        UpdateNotificationHelper.clearStaleNotifiedVersionIfUpdated(context)
         if (sharedPrefs.getBoolean("app_auto_check", true)) {
             UpdateNotificationHelper.schedulePeriodicCheck(context)
             checkAppUpdate(isManual = false)
         }
+    }
+
+    override fun onCleared() {
+        ActiveDownloadController.clearCancelHandler(cancelCallback)
+        super.onCleared()
     }
 
     fun onUrlChange(newUrl: String) {
@@ -568,6 +607,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val url = info.url
         videoInfoState.value = null
 
+        val notifTitle = info.title.ifEmpty { "Загрузка медиа" }
+        DownloadNotificationHelper.startProgressSession(
+            context = getApplication(),
+            title = notifTitle,
+            subtitle = "Подготовка к скачиванию..."
+        )
+
         val listener = object : PyDownloadProgressListener() {
             override fun onProgress(downloadedBytes: Long, totalBytes: Long, percent: Float, speedBytesPerSec: Long) {
                 val frac = (percent / 100f).coerceIn(0f, 1f)
@@ -589,6 +635,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 activeDownloadProgressText.value = text
+                DownloadNotificationHelper.showDownloadProgress(
+                    context = getApplication(),
+                    title = notifTitle,
+                    progressText = text,
+                    percent = percent.toInt().coerceIn(0, 100),
+                    indeterminate = totalBytes <= 0L
+                )
             }
 
             override fun isCancelled(): Boolean = cancelledFlag
@@ -658,6 +711,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
 
             if (listener.cancelledFlag || errorMessage == "DOWNLOAD_CANCELLED") {
+                DownloadNotificationHelper.cancelProgressNotification(getApplication())
                 deletePartialFiles(targetFolder, baseName, actualFilePath)
                 repository.deleteDownloadById(dbId)
                 return@launch
@@ -676,6 +730,34 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 }
             }
 
+            val updatedStatus = if (success) "COMPLETED" else "FAILED"
+            val finalTitle = if (extractedTitle.isNotEmpty()) extractedTitle else "Видео $hash"
+            val finalFileName = java.io.File(actualFilePath).name.ifEmpty { filename }
+            val currentItem = allDownloads.value.find { it.id == dbId } ?: dbItem.copy(id = dbId)
+            repository.updateDownload(currentItem.copy(
+                status = updatedStatus,
+                title = finalTitle,
+                filename = finalFileName,
+                filePath = actualFilePath,
+                fileSize = actualFileSize
+            ))
+
+            if (success) {
+                DownloadNotificationHelper.showDownloadCompleted(
+                    context = getApplication(),
+                    itemId = dbId,
+                    title = finalTitle,
+                    filePath = actualFilePath,
+                    fileSizeBytes = actualFileSize
+                )
+            } else {
+                DownloadNotificationHelper.showDownloadFailed(
+                    context = getApplication(),
+                    title = finalTitle,
+                    errorMessage = errorMessage
+                )
+            }
+
             viewModelScope.launch(Dispatchers.Main) {
                 isLoading.value = false
                 isDownloading.value = false
@@ -691,18 +773,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                     Toast.makeText(getApplication(), "Ошибка: $errorMessage", Toast.LENGTH_LONG).show()
                 }
             }
-
-            val updatedStatus = if (success) "COMPLETED" else "FAILED"
-            val finalTitle = if (extractedTitle.isNotEmpty()) extractedTitle else "Видео $hash"
-            val finalFileName = java.io.File(actualFilePath).name.ifEmpty { filename }
-            val currentItem = allDownloads.value.find { it.id == dbId } ?: dbItem.copy(id = dbId)
-            repository.updateDownload(currentItem.copy(
-                status = updatedStatus,
-                title = finalTitle,
-                filename = finalFileName,
-                filePath = actualFilePath,
-                fileSize = actualFileSize
-            ))
         }
     }
 
@@ -718,6 +788,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
 
         activeDownloadJob = viewModelScope.launch(Dispatchers.IO) {
+            DownloadNotificationHelper.startProgressSession(
+                context = getApplication(),
+                title = "Обложка: $videoTitle",
+                subtitle = "Сохранение обложки..."
+            )
+
             viewModelScope.launch(Dispatchers.Main) {
                 isLoading.value = true
                 isDownloading.value = true
@@ -788,6 +864,22 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 status = if (success) "COMPLETED" else "FAILED"
             )
             repository.updateDownload(savedItem)
+
+            if (success) {
+                DownloadNotificationHelper.showDownloadCompleted(
+                    context = getApplication(),
+                    itemId = dbId,
+                    title = "Обложка: $videoTitle",
+                    filePath = fullFilePath,
+                    fileSizeBytes = fileSize
+                )
+            } else {
+                DownloadNotificationHelper.showDownloadFailed(
+                    context = getApplication(),
+                    title = "Обложка: $videoTitle",
+                    errorMessage = errorMessage
+                )
+            }
 
             viewModelScope.launch(Dispatchers.Main) {
                 isLoading.value = false

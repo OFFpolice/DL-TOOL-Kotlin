@@ -21,6 +21,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         }
 
         UpdateNotificationHelper.ensureNotificationChannel(context)
+        UpdateNotificationHelper.clearStaleNotifiedVersionIfUpdated(context)
         UpdateNotificationHelper.schedulePeriodicCheck(context)
         UpdateNotificationHelper.scheduleImmediateBackgroundCheck(context)
     }
