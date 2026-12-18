@@ -1,10 +1,8 @@
 package com.offpolice.dltool.ui
 
 import android.app.Application
-import android.app.DownloadManager
 import android.content.Context
 import android.media.MediaScannerConnection
-import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
@@ -18,7 +16,6 @@ import com.offpolice.dltool.update.AppUpdateInfo
 import com.offpolice.dltool.update.GitHubUpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,8 +58,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private val sharedPrefs = application.getSharedPreferences("dl_tool_prefs", Context.MODE_PRIVATE)
 
     val urlInput = MutableStateFlow("")
-    val downloadStatus = MutableStateFlow("Готов к скачиванию")
-    val statusMessage = MutableStateFlow("Вставьте ссылку и нажмите «Скачать»")
     val isLoading = MutableStateFlow(false)
     val videoInfoState = MutableStateFlow<VideoInfo?>(null)
 
@@ -98,8 +93,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         isDownloading.value = false
         downloadProgress.value = 0f
         isLoading.value = false
-        downloadStatus.value = "Загрузка отменена"
-        statusMessage.value = "Вставьте ссылку и нажмите «Скачать»"
         Toast.makeText(getApplication(), "Загрузка отменена", Toast.LENGTH_SHORT).show()
     }
 
@@ -449,15 +442,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     fun fetchVideoInfo() {
         val url = urlInput.value.trim()
         if (url.isEmpty()) {
-            downloadStatus.value = "Ошибка"
-            statusMessage.value = "Поле ввода ссылки пустое"
             Toast.makeText(getApplication(), "Введите ссылку на видео", Toast.LENGTH_SHORT).show()
             return
         }
 
         if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("HTTP://") && !url.startsWith("HTTPS://")) {
-            downloadStatus.value = "Ошибка"
-            statusMessage.value = "Ссылка должна начинаться с http:// или https://"
             Toast.makeText(getApplication(), "Ссылка должна начинаться с http:// или https://", Toast.LENGTH_SHORT).show()
             return
         }
@@ -465,8 +454,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             viewModelScope.launch(Dispatchers.Main) {
                 isLoading.value = true
-                downloadStatus.value = "Получение информации..."
-                statusMessage.value = "Извлечение превью и доступных форматов..."
             }
 
             try {
@@ -516,16 +503,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 } else {
                     viewModelScope.launch(Dispatchers.Main) {
                         isLoading.value = false
-                        downloadStatus.value = "Ошибка"
-                        statusMessage.value = errorMsg
                         Toast.makeText(getApplication(), "Ошибка: $errorMsg", Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (e: Exception) {
                 viewModelScope.launch(Dispatchers.Main) {
                     isLoading.value = false
-                    downloadStatus.value = "Ошибка"
-                    statusMessage.value = e.message ?: "Ошибка получения данных"
                     Toast.makeText(getApplication(), "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
@@ -575,8 +558,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 downloadProgress.value = 0f
                 activeDownloadTitle.value = info.title.ifEmpty { "Загрузка видео..." }
                 activeDownloadProgressText.value = "Подготовка к скачиванию..."
-                downloadStatus.value = "Загрузка..."
-                statusMessage.value = "Скачивание [${option.label}]..."
             }
 
             val hash = url.md5()
@@ -666,13 +647,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 isDownloading.value = false
                 downloadProgress.value = 0f
                 if (success) {
-                    downloadStatus.value = "Готово к скачиванию"
-                    statusMessage.value = "Скачивание успешно завершено"
                     urlInput.value = ""
                     Toast.makeText(getApplication(), "Скачивание завершено!", Toast.LENGTH_SHORT).show()
                 } else {
-                    downloadStatus.value = "Ошибка скачивания"
-                    statusMessage.value = errorMessage
                     Toast.makeText(getApplication(), "Ошибка: $errorMessage", Toast.LENGTH_LONG).show()
                 }
             }
@@ -698,8 +675,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 downloadProgress.value = 0.3f
                 activeDownloadTitle.value = "Загрузка обложки: $videoTitle"
                 activeDownloadProgressText.value = "Сохранение обложки..."
-                downloadStatus.value = "Загрузка..."
-                statusMessage.value = "Скачивание обложки..."
             }
 
             val safeTitle = videoTitle.replace(Regex("[^a-zA-Z0-9а-яА-Я_\\-]"), "_").take(30)
@@ -768,137 +743,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 isDownloading.value = false
                 downloadProgress.value = if (success) 1.0f else 0f
                 if (success) {
-                    downloadStatus.value = "Завершено"
-                    statusMessage.value = "Обложка сохранена!"
                     Toast.makeText(getApplication(), "Обложка сохранена: $filename", Toast.LENGTH_SHORT).show()
                 } else {
-                    downloadStatus.value = "Ошибка"
-                    statusMessage.value = "Ошибка: $errorMessage"
                     Toast.makeText(getApplication(), "Ошибка: $errorMessage", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-    private fun startSystemDownload(originalUrl: String, directUrl: String) {
-        val context = getApplication<Application>()
-        val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-
-        // Create filenames matching screenshots
-        val hash = originalUrl.md5()
-        val filename = "$hash.mp4"
-        val title = "Видео $hash"
-
-        try {
-            val request = DownloadManager.Request(Uri.parse(directUrl))
-                .setTitle("Загрузка видео")
-                .setDescription(filename)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
-
-            // Calculate relative save path
-            val relativeDir = getRelativeDownloadDir()
-            if (relativeDir.isEmpty()) {
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-            } else {
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "$relativeDir/$filename")
-            }
-
-            // Insert placeholder item inside Database
-            viewModelScope.launch(Dispatchers.IO) {
-                val dbId = repository.insertDownload(
-                    DownloadItem(
-                        url = originalUrl,
-                        title = title,
-                        filename = filename,
-                        filePath = "${downloadFolder.value}/$filename",
-                        status = "DOWNLOADING"
-                    )
-                ).toInt()
-
-                // Register standard download status listener
-                monitorDownloadStatus(downloadManager, dbId)
-            }
-
-            Toast.makeText(context, "Загрузка началась", Toast.LENGTH_SHORT).show()
-
-        } catch (e: Exception) {
-            isLoading.value = false
-            downloadStatus.value = "Ошибка системы"
-            statusMessage.value = e.localizedMessage ?: "Не удалось запустить DownloadManager"
-        }
-    }
-
-    private fun getRelativeDownloadDir(): String {
-        val folder = downloadFolder.value
-        val prefix = "/storage/emulated/0/Download"
-        return if (folder.startsWith(prefix)) {
-            folder.removePrefix(prefix).trimStart('/')
-        } else {
-            ""
-        }
-    }
-
-    private fun monitorDownloadStatus(downloadManager: DownloadManager, dbId: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            var downloading = true
-            var checkCount = 0
-            while (downloading && checkCount < 120) { // Timeout after 60 seconds
-                delay(500)
-                checkCount++
-                
-                val q = DownloadManager.Query()
-                val cursor = downloadManager.query(q)
-                if (cursor != null && cursor.moveToFirst()) {
-                    var found = false
-                    do {
-                        val desc = cursor.getString(cursor.getColumnIndex(DownloadManager.COLUMN_DESCRIPTION) ?: 0)
-                        val status = cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS) ?: 0)
-                        
-                        // Compare filename or description
-                        val dbItem = allDownloads.value.find { it.id == dbId }
-                        if (dbItem != null && desc == dbItem.filename) {
-                            found = true
-                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                                repository.updateDownload(dbItem.copy(status = "COMPLETED"))
-                                downloading = false
-                                viewModelScope.launch(Dispatchers.Main) {
-                                    isLoading.value = false
-                                    downloadStatus.value = "Готово к скачиванию"
-                                    statusMessage.value = "Скачивание успешно завершено"
-                                }
-                            } else if (status == DownloadManager.STATUS_FAILED) {
-                                repository.updateDownload(dbItem.copy(status = "FAILED"))
-                                downloading = false
-                                viewModelScope.launch(Dispatchers.Main) {
-                                    isLoading.value = false
-                                    downloadStatus.value = "Сбой загрузки"
-                                    statusMessage.value = "DownloadManager сообщил об ошибке"
-                                }
-                            }
-                            break
-                        }
-                    } while (cursor.moveToNext())
-                    cursor.close()
-                    if (!found && !downloading) {
-                        break
-                    }
-                } else {
-                    cursor?.close()
-                }
-            }
-            
-            // Fallback: If timeout or loop ended, set to completed/checked
-            if (downloading) {
-                val dbItem = allDownloads.value.find { it.id == dbId }
-                if (dbItem != null && dbItem.status == "DOWNLOADING") {
-                    repository.updateDownload(dbItem.copy(status = "COMPLETED"))
-                }
-                viewModelScope.launch(Dispatchers.Main) {
-                    isLoading.value = false
-                    downloadStatus.value = "Готово к скачиванию"
-                    statusMessage.value = "Вставьте ссылку и нажмите «Скачать»"
                 }
             }
         }

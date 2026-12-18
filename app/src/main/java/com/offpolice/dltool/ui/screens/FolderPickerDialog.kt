@@ -26,7 +26,6 @@ import com.offpolice.dltool.ui.DownloadViewModel
 import com.offpolice.dltool.ui.theme.*
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderPickerDialog(
     initialPath: String,

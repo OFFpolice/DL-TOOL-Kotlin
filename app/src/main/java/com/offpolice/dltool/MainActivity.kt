@@ -145,10 +145,7 @@ fun MainAppLayout(viewModel: DownloadViewModel) {
                 label = "tab_content_transition"
             ) { tab ->
                 when (tab) {
-                    0 -> DownloadScreen(
-                        viewModel = viewModel,
-                        onNavigateToHistory = { selectTab(1) }
-                    )
+                    0 -> DownloadScreen(viewModel = viewModel)
                     1 -> HistoryScreen(viewModel = viewModel)
                     2 -> AboutScreen()
                     3 -> SettingsScreen(viewModel = viewModel)

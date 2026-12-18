@@ -1,7 +1,4 @@
 import os
-import sys
-import json
-import re
 import yt_dlp
 
 def format_bytes_str(num_bytes):
