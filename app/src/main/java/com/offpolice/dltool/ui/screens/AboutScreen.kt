@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,18 +58,28 @@ fun AboutScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .background(StatusBlue, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        modifier = Modifier.size(72.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Color(0xFF33A9EE).copy(alpha = 0.28f)),
+                        shadowElevation = 6.dp
                     ) {
-                        Text(
-                            text = "DL",
-                            color = TextWhite,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_background),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_download_foreground_vector),
+                                contentDescription = "Иконка приложения DL-TOOL",
+                                modifier = Modifier.requiredSize(114.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(16.dp))
@@ -92,7 +105,7 @@ fun AboutScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "DL-TOOL — приложение для скачивания видео с популярных платформ. Поддерживает YouTube, Instagram, TikTok и многие другие сайты.",
+                    text = "DL-TOOL приложение для загрузки медиафайлов с популярных платформ. Поддерживает более 1200 сайтов и платформ.",
                     color = TextWhite,
                     fontSize = 14.sp,
                     lineHeight = 22.sp
