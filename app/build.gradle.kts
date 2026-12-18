@@ -10,17 +10,28 @@ android {
   namespace = "com.offpolice.dltool"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
+  val appVersionName = project.findProperty("versionName")
+    ?.toString()
+    ?.trim()
+    ?.removePrefix("v")
+    ?.removePrefix("V")
+    ?.takeIf { it.isNotBlank() }
+    ?: "1.0.0"
+  val appVersionCode = project.findProperty("versionCode")?.toString()?.toIntOrNull() ?: 1
+  val githubRepo = project.findProperty("githubRepo")?.toString()?.takeIf { it.isNotBlank() } ?: "OFFpolice/DL-TOOL"
+
   defaultConfig {
     applicationId = "com.offpolice.dltool.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = appVersionCode
+    versionName = appVersionName
+    buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
-      abiFilters.addAll(setOf("arm64-v8a"))
+      abiFilters.addAll(setOf("arm64-v8a", "x86_64"))
     }
   }
 
@@ -108,7 +119,7 @@ dependencies {
 chaquopy {
   defaultConfig {
     buildPython("python3")
-    version = "3.10"
+    version = "3.11"
     pip {
       install("yt-dlp")
     }

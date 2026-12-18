@@ -14,10 +14,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offpolice.dltool.ui.theme.*
+import com.offpolice.dltool.update.GitHubUpdateManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -25,6 +27,8 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onSplashFinished: () -> Unit
 ) {
+    val context = LocalContext.current
+    val appVersion = remember(context) { GitHubUpdateManager.getCurrentVersionName(context) }
     val dlAlpha = remember { Animatable(0f) }
     val dlScale = remember { Animatable(0.4f) }
 
@@ -165,5 +169,17 @@ fun SplashScreen(
                 )
             }
         }
+
+        Text(
+            text = "v$appVersion",
+            color = TextGray.copy(alpha = 0.7f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp)
+                .graphicsLayer { alpha = progressAlpha.value }
+        )
     }
 }

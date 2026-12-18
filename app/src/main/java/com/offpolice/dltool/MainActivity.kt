@@ -3,8 +3,10 @@ package com.offpolice.dltool
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -30,12 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offpolice.dltool.ui.DownloadViewModel
 import com.offpolice.dltool.ui.screens.*
 import com.offpolice.dltool.ui.theme.*
+import com.offpolice.dltool.update.GitHubUpdateManager
 
 class MainActivity : ComponentActivity() {
 
@@ -45,12 +49,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val isBlackTheme by viewModel.isBlackThemeEnabled.collectAsState()
-            val showYtDlpUpdateDialog by viewModel.showYtDlpUpdateDialog.collectAsState()
-            val ytDlpVersionInfo by viewModel.ytDlpVersionInfo.collectAsState()
-            val isUpdatingYtDlp by viewModel.isUpdatingYtDlp.collectAsState()
+            val context = LocalContext.current
+            val showAppUpdateDialog by viewModel.showAppUpdateDialog.collectAsState()
+            val appUpdateInfo by viewModel.appUpdateInfo.collectAsState()
+            val isDownloadingAppUpdate by viewModel.isDownloadingAppUpdate.collectAsState()
+            val appUpdateDownloadProgress by viewModel.appUpdateDownloadProgress.collectAsState()
+            val appUpdateProgressText by viewModel.appUpdateProgressText.collectAsState()
+            val needsInstallPermission by viewModel.needsInstallPermission.collectAsState()
+            val pendingInstallApkFile by viewModel.pendingInstallApkFile.collectAsState()
 
-            MyApplicationTheme(isBlackTheme = isBlackTheme) {
+            val installPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) {
+                viewModel.retryInstallPendingApk()
+            }
+
+            MyApplicationTheme {
                 var showSplash by remember { mutableStateOf(true) }
 
                 Crossfade(
@@ -65,13 +79,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (showYtDlpUpdateDialog && ytDlpVersionInfo != null) {
-                    YtDlpUpdateDialog(
-                        currentVersion = ytDlpVersionInfo?.currentVersion ?: "",
-                        latestVersion = ytDlpVersionInfo?.latestVersion ?: "",
-                        isUpdating = isUpdatingYtDlp,
-                        onDismiss = { viewModel.dismissYtDlpUpdateDialog() },
-                        onConfirmUpdate = { viewModel.updateYtDlp() }
+                if (showAppUpdateDialog && appUpdateInfo != null) {
+                    val updateInfo = appUpdateInfo!!
+                    AppUpdateDialog(
+                        updateInfo = updateInfo,
+                        isDownloading = isDownloadingAppUpdate,
+                        downloadProgress = appUpdateDownloadProgress,
+                        progressText = appUpdateProgressText,
+                        needsInstallPermission = needsInstallPermission,
+                        hasPendingApk = pendingInstallApkFile?.exists() == true,
+                        onDismiss = { viewModel.dismissAppUpdateDialog() },
+                        onConfirmUpdate = { viewModel.downloadAndInstallAppUpdate() },
+                        onOpenInstallPermission = {
+                            installPermissionLauncher.launch(
+                                GitHubUpdateManager.createInstallUnknownAppsIntent(context)
+                            )
+                        }
                     )
                 }
             }

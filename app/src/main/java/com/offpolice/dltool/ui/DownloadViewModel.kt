@@ -9,9 +9,13 @@ import android.os.Environment
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.offpolice.dltool.BuildConfig
 import com.offpolice.dltool.data.AppDatabase
 import com.offpolice.dltool.data.DownloadItem
 import com.offpolice.dltool.data.DownloadRepository
+import com.offpolice.dltool.update.AppUpdateCheckResult
+import com.offpolice.dltool.update.AppUpdateInfo
+import com.offpolice.dltool.update.GitHubUpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import java.security.MessageDigest
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
@@ -39,13 +44,6 @@ data class VideoInfo(
     val uploader: String,
     val duration: String,
     val formats: List<VideoFormatOption>
-)
-
-data class YtDlpVersionInfo(
-    val currentVersion: String,
-    val latestVersion: String,
-    val hasUpdate: Boolean,
-    val lastCheckTime: String = ""
 )
 
 open class PyDownloadProgressListener {
@@ -133,40 +131,34 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     companion object {
-        val DEFAULT_DOWNLOAD_PATH: String =
-            "${Environment.getExternalStorageDirectory().absolutePath}/Download/DL-TOOL"
+        val DEFAULT_DOWNLOAD_PATH: String
+            get() {
+                return try {
+                    val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    if (publicDir != null) {
+                        java.io.File(publicDir, "DL-TOOL").absolutePath
+                    } else {
+                        "${Environment.getExternalStorageDirectory().absolutePath}/Download/DL-TOOL"
+                    }
+                } catch (e: Exception) {
+                    "${Environment.getExternalStorageDirectory().absolutePath}/Download/DL-TOOL"
+                }
+            }
+    }
+
+    private fun ensurePythonStarted(context: Context = getApplication()) {
+        if (!Python.isStarted()) {
+            synchronized(this) {
+                if (!Python.isStarted()) {
+                    Python.start(AndroidPlatform(context))
+                }
+            }
+        }
     }
 
     val downloadFolder = MutableStateFlow(
         sharedPrefs.getString("download_folder", DEFAULT_DOWNLOAD_PATH) ?: DEFAULT_DOWNLOAD_PATH
     )
-
-    val isBlackThemeEnabled = MutableStateFlow(
-        sharedPrefs.getBoolean("black_theme_enabled", false)
-    )
-
-    fun setBlackThemeEnabled(enabled: Boolean) {
-        isBlackThemeEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("black_theme_enabled", enabled).apply()
-    }
-
-    val isYtDlpAutoCheckEnabled = MutableStateFlow(
-        sharedPrefs.getBoolean("yt_dlp_auto_check", true)
-    )
-
-    val ytDlpVersionInfo = MutableStateFlow<YtDlpVersionInfo?>(null)
-    val isCheckingYtDlp = MutableStateFlow(false)
-    val isUpdatingYtDlp = MutableStateFlow(false)
-    val showYtDlpUpdateDialog = MutableStateFlow(false)
-
-    fun setYtDlpAutoCheckEnabled(enabled: Boolean) {
-        isYtDlpAutoCheckEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("yt_dlp_auto_check", enabled).apply()
-    }
-
-    fun dismissYtDlpUpdateDialog() {
-        showYtDlpUpdateDialog.value = false
-    }
 
     private fun formatCheckTime(timeMs: Long): String {
         if (timeMs <= 0) return ""
@@ -174,78 +166,144 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return sdf.format(java.util.Date(timeMs))
     }
 
-    fun checkYtDlpVersion(isManual: Boolean = false) {
+    // --- App Update ---
+    val isAppAutoCheckEnabled = MutableStateFlow(
+        sharedPrefs.getBoolean("app_auto_check", true)
+    )
+    val appUpdateInfo = MutableStateFlow<AppUpdateInfo?>(null)
+    val isCheckingAppUpdate = MutableStateFlow(false)
+    val isDownloadingAppUpdate = MutableStateFlow(false)
+    val appUpdateDownloadProgress = MutableStateFlow(0f)
+    val appUpdateProgressText = MutableStateFlow("")
+    val showAppUpdateDialog = MutableStateFlow(false)
+    val needsInstallPermission = MutableStateFlow(false)
+    val pendingInstallApkFile = MutableStateFlow<File?>(null)
+
+    fun setAppAutoCheckEnabled(enabled: Boolean) {
+        isAppAutoCheckEnabled.value = enabled
+        sharedPrefs.edit().putBoolean("app_auto_check", enabled).apply()
+    }
+
+    fun dismissAppUpdateDialog() {
+        if (!isDownloadingAppUpdate.value) {
+            showAppUpdateDialog.value = false
+            needsInstallPermission.value = false
+        }
+    }
+
+    fun checkAppUpdate(isManual: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            isCheckingYtDlp.value = true
+            if (isCheckingAppUpdate.value) return@launch
+            isCheckingAppUpdate.value = true
             try {
-                val py = Python.getInstance()
-                val downloader = py.getModule("downloader")
-                val res = downloader.callAttr("check_ytdlp_version")
-                val isSuccess = res.get("success")?.toBoolean() ?: false
-                val currentVer = res.get("current_version")?.toString() ?: "Неизвестно"
-                val latestVer = res.get("latest_version")?.toString() ?: currentVer
-                val hasUpdate = res.get("has_update")?.toBoolean() ?: false
                 val now = System.currentTimeMillis()
-                sharedPrefs.edit().putLong("yt_dlp_last_check", now).apply()
                 val checkTimeStr = formatCheckTime(now)
-
-                val info = YtDlpVersionInfo(currentVer, latestVer, hasUpdate, checkTimeStr)
-                ytDlpVersionInfo.value = info
-
-                if (hasUpdate) {
-                    if (isManual || isYtDlpAutoCheckEnabled.value) {
-                        showYtDlpUpdateDialog.value = true
+                val result = GitHubUpdateManager.checkLatestRelease(
+                    repository = BuildConfig.GITHUB_REPO,
+                    lastCheckTime = checkTimeStr,
+                    context = getApplication()
+                )
+                when (result) {
+                    is AppUpdateCheckResult.Success -> {
+                        sharedPrefs.edit().putLong("app_last_check", now).apply()
+                        appUpdateInfo.value = result.info
+                        if (result.info.hasUpdate) {
+                            if (isManual || isAppAutoCheckEnabled.value) {
+                                needsInstallPermission.value = false
+                                showAppUpdateDialog.value = true
+                            }
+                        } else if (isManual) {
+                            viewModelScope.launch(Dispatchers.Main) {
+                                Toast.makeText(
+                                    getApplication(),
+                                    "Установлена актуальная версия DL-TOOL (v${result.info.currentVersion})",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
                     }
-                } else if (isManual) {
-                    viewModelScope.launch(Dispatchers.Main) {
-                        Toast.makeText(getApplication(), "У вас установлена последняя версия yt-dlp ($currentVer)", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                if (isManual) {
-                    viewModelScope.launch(Dispatchers.Main) {
-                        Toast.makeText(getApplication(), "Ошибка проверки версии: ${e.message}", Toast.LENGTH_SHORT).show()
+                    is AppUpdateCheckResult.Error -> {
+                        if (isManual) {
+                            viewModelScope.launch(Dispatchers.Main) {
+                                Toast.makeText(getApplication(), result.message, Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
                 }
             } finally {
-                isCheckingYtDlp.value = false
+                isCheckingAppUpdate.value = false
             }
         }
     }
 
-    fun updateYtDlp() {
-        viewModelScope.launch(Dispatchers.IO) {
-            isUpdatingYtDlp.value = true
-            try {
-                val py = Python.getInstance()
-                val downloader = py.getModule("downloader")
-                val res = downloader.callAttr("update_ytdlp_package")
-                val isSuccess = res.get("success")?.toBoolean() ?: false
-                val newVer = res.get("new_version")?.toString() ?: ""
-                val err = res.get("error")?.toString() ?: ""
+    fun downloadAndInstallAppUpdate() {
+        val info = appUpdateInfo.value ?: return
+        val context = getApplication<Application>()
 
-                if (isSuccess && newVer.isNotEmpty()) {
-                    val now = System.currentTimeMillis()
-                    sharedPrefs.edit().putLong("yt_dlp_last_check", now).apply()
-                    val checkTimeStr = formatCheckTime(now)
-                    ytDlpVersionInfo.value = YtDlpVersionInfo(newVer, newVer, false, checkTimeStr)
-                    showYtDlpUpdateDialog.value = false
-                    viewModelScope.launch(Dispatchers.Main) {
-                        Toast.makeText(getApplication(), "yt-dlp успешно обновлен до версии v$newVer!", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    viewModelScope.launch(Dispatchers.Main) {
-                        Toast.makeText(getApplication(), "Ошибка обновления yt-dlp: $err", Toast.LENGTH_LONG).show()
-                    }
+        val existingApk = pendingInstallApkFile.value
+        if (existingApk != null && existingApk.exists()) {
+            installDownloadedApk(existingApk)
+            return
+        }
+
+        if (info.apkUrl.isBlank()) {
+            Toast.makeText(context, "В этом релизе нет APK файла", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            isDownloadingAppUpdate.value = true
+            appUpdateDownloadProgress.value = 0f
+            appUpdateProgressText.value = ""
+            needsInstallPermission.value = false
+            try {
+                val result = GitHubUpdateManager.downloadApk(
+                    context = context,
+                    apkUrl = info.apkUrl,
+                    apkName = info.apkName,
+                    expectedSize = info.apkSizeBytes
+                ) { progress, text ->
+                    appUpdateDownloadProgress.value = progress
+                    appUpdateProgressText.value = text
                 }
-            } catch (e: Exception) {
-                viewModelScope.launch(Dispatchers.Main) {
-                    Toast.makeText(getApplication(), "Ошибка обновления: ${e.message}", Toast.LENGTH_LONG).show()
+
+                result.onSuccess { apkFile ->
+                    pendingInstallApkFile.value = apkFile
+                    viewModelScope.launch(Dispatchers.Main) {
+                        installDownloadedApk(apkFile)
+                    }
+                }.onFailure { err ->
+                    viewModelScope.launch(Dispatchers.Main) {
+                        Toast.makeText(context, "Ошибка загрузки APK: ${err.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
             } finally {
-                isUpdatingYtDlp.value = false
+                isDownloadingAppUpdate.value = false
             }
+        }
+    }
+
+    private fun installDownloadedApk(apkFile: File) {
+        val context = getApplication<Application>()
+        if (!GitHubUpdateManager.canInstallPackages(context)) {
+            needsInstallPermission.value = true
+            return
+        }
+        needsInstallPermission.value = false
+        GitHubUpdateManager.launchApkInstaller(context, apkFile)
+            .onFailure { err ->
+                Toast.makeText(context, "Не удалось запустить установщик: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+    }
+
+    fun retryInstallPendingApk() {
+        val context = getApplication<Application>()
+        val apkFile = pendingInstallApkFile.value ?: return
+        if (GitHubUpdateManager.canInstallPackages(context)) {
+            needsInstallPermission.value = false
+            installDownloadedApk(apkFile)
+        } else {
+            Toast.makeText(context, "Разрешение на установку ещё не выдано", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -257,11 +315,16 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     init {
         val context = getApplication<Application>()
-        if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(context))
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ensurePythonStarted(context)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
-        if (sharedPrefs.getBoolean("yt_dlp_auto_check", true)) {
-            checkYtDlpVersion(isManual = false)
+
+        if (sharedPrefs.getBoolean("app_auto_check", true)) {
+            checkAppUpdate(isManual = false)
         }
     }
 
@@ -407,6 +470,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
 
             try {
+                ensurePythonStarted()
                 val py = Python.getInstance()
                 val downloaderModule = py.getModule("downloader")
                 val resultPyObject = downloaderModule.callAttr("get_video_info", url)
@@ -540,6 +604,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             var errorMessage = "Неизвестная ошибка"
 
             try {
+                ensurePythonStarted()
                 val py = Python.getInstance()
                 val downloaderModule = py.getModule("downloader")
                 val resultPyObject = downloaderModule.callAttr("download_video", url, targetFolder, filename, option.formatId, listener)

@@ -6,7 +6,6 @@ import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,14 +16,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offpolice.dltool.ui.DownloadViewModel
 import com.offpolice.dltool.ui.theme.*
+import com.offpolice.dltool.update.GitHubUpdateManager
 
 @Composable
 fun SettingsScreen(
@@ -64,11 +64,12 @@ fun SettingsScreen(
     }
 
     val scrollState = rememberScrollState()
-    val isBlackTheme by viewModel.isBlackThemeEnabled.collectAsState()
-    val isYtDlpAutoCheck by viewModel.isYtDlpAutoCheckEnabled.collectAsState()
-    val ytDlpVersionInfo by viewModel.ytDlpVersionInfo.collectAsState()
-    val isCheckingYtDlp by viewModel.isCheckingYtDlp.collectAsState()
-    val isUpdatingYtDlp by viewModel.isUpdatingYtDlp.collectAsState()
+    val appVersion = remember(context) { GitHubUpdateManager.getCurrentVersionName(context) }
+
+    val isAppAutoCheck by viewModel.isAppAutoCheckEnabled.collectAsState()
+    val appUpdateInfo by viewModel.appUpdateInfo.collectAsState()
+    val isCheckingAppUpdate by viewModel.isCheckingAppUpdate.collectAsState()
+    val isDownloadingAppUpdate by viewModel.isDownloadingAppUpdate.collectAsState()
 
     Column(
         modifier = modifier
@@ -80,63 +81,6 @@ fun SettingsScreen(
         AppHeaderTitle()
 
         Spacer(modifier = Modifier.height(20.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(AccentBlue.copy(alpha = 0.15f), shape = RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DarkMode,
-                        contentDescription = "Black Theme",
-                        tint = AccentBlue,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Чёрный",
-                        color = TextWhite,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Чистый чёрный фон (AMOLED)",
-                        color = TextGray,
-                        fontSize = 12.sp
-                    )
-                }
-
-                Switch(
-                    checked = isBlackTheme,
-                    onCheckedChange = { viewModel.setBlackThemeEnabled(it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = TextWhite,
-                        checkedTrackColor = AccentBlue,
-                        uncheckedThumbColor = TextGray,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -159,8 +103,8 @@ fun SettingsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Sync,
-                            contentDescription = "Auto Check",
+                            imageVector = Icons.Default.CloudDownload,
+                            contentDescription = "App Auto Update",
                             tint = AccentBlue,
                             modifier = Modifier.size(22.dp)
                         )
@@ -170,22 +114,23 @@ fun SettingsScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Проверка обновлений yt-dlp",
+                            text = "Обновление приложения",
                             color = TextWhite,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Автоматически при запуске приложения",
+                            text = "Проверять наличия последней версии приложения при запуске",
                             color = TextGray,
                             fontSize = 12.sp
                         )
                     }
 
                     Switch(
-                        checked = isYtDlpAutoCheck,
-                        onCheckedChange = { viewModel.setYtDlpAutoCheckEnabled(it) },
+                        checked = isAppAutoCheck,
+                        onCheckedChange = { viewModel.setAppAutoCheckEnabled(it) },
+                        modifier = Modifier.testTag("app_update_auto_check_switch"),
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = TextWhite,
                             checkedTrackColor = AccentBlue,
@@ -203,20 +148,21 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val hasAppUpdate = appUpdateInfo?.hasUpdate == true
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(42.dp)
                             .background(
-                                if (ytDlpVersionInfo?.hasUpdate == true) StatusGreen.copy(alpha = 0.15f) else LightBlue.copy(alpha = 0.15f),
+                                if (hasAppUpdate) StatusGreen.copy(alpha = 0.15f) else LightBlue.copy(alpha = 0.15f),
                                 shape = RoundedCornerShape(10.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (ytDlpVersionInfo?.hasUpdate == true) Icons.Default.SystemUpdate else Icons.Default.Extension,
-                            contentDescription = "yt-dlp version",
-                            tint = if (ytDlpVersionInfo?.hasUpdate == true) StatusGreen else LightBlue,
-                            modifier = Modifier.size(22.dp)
+                            imageVector = if (hasAppUpdate) Icons.Default.SystemUpdate else Icons.Default.Verified,
+                            contentDescription = "App version",
+                            tint = if (hasAppUpdate) StatusGreen else LightBlue,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
@@ -224,63 +170,90 @@ fun SettingsScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Компонент yt-dlp",
+                            text = "DL-TOOL",
                             color = TextWhite,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        val currentVerStr = ytDlpVersionInfo?.currentVersion ?: "загрузка..."
-                        if (ytDlpVersionInfo?.hasUpdate == true) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        if (hasAppUpdate && appUpdateInfo != null) {
                             Text(
-                                text = "Доступно v${ytDlpVersionInfo?.latestVersion} (сейчас: v$currentVerStr)",
+                                text = "Доступно: v${appUpdateInfo!!.latestVersion} (сейчас: v$appVersion)",
                                 color = StatusGreen,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         } else {
                             Text(
-                                text = if (currentVerStr != "загрузка...") "Версия: v$currentVerStr" else "Версия: загрузка...",
+                                text = "Версия: v$appVersion",
                                 color = TextGray,
                                 fontSize = 12.sp
                             )
                         }
-                        if (!ytDlpVersionInfo?.lastCheckTime.isNullOrEmpty()) {
+                        if (!appUpdateInfo?.publishedAt.isNullOrEmpty()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Проверено: ${ytDlpVersionInfo?.lastCheckTime}",
+                                text = "Дата релиза: ${appUpdateInfo?.publishedAt}",
+                                color = TextGray.copy(alpha = 0.8f),
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (!appUpdateInfo?.lastCheckTime.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Проверено: ${appUpdateInfo?.lastCheckTime}",
                                 color = TextGray.copy(alpha = 0.7f),
                                 fontSize = 10.sp
                             )
                         }
                     }
+                }
 
-                    if (isCheckingYtDlp || isUpdatingYtDlp) {
+                if (isCheckingAppUpdate || isDownloadingAppUpdate) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(18.dp),
                             color = AccentBlue,
                             strokeWidth = 2.dp
                         )
-                    } else if (ytDlpVersionInfo?.hasUpdate == true) {
-                        Button(
-                            onClick = { viewModel.updateYtDlp() },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text("Обновить", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = { viewModel.checkYtDlpVersion(isManual = true) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextWhite),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text("Проверить", fontSize = 12.sp)
-                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (isDownloadingAppUpdate) "Загрузка APK обновления..." else "Проверка наличия новой версии...",
+                            fontSize = 12.sp,
+                            color = TextWhite
+                        )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                OutlinedButton(
+                    onClick = { viewModel.checkAppUpdate(isManual = true) },
+                    enabled = !isCheckingAppUpdate && !isDownloadingAppUpdate,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextWhite),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("check_app_update_button"),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = TextWhite
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Проверить", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

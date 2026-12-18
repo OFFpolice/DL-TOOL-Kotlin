@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,12 +25,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offpolice.dltool.R
 import com.offpolice.dltool.ui.theme.*
+import com.offpolice.dltool.update.GitHubUpdateManager
 
 @Composable
 fun AboutScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val appVersion = remember(context) { GitHubUpdateManager.getCurrentVersionName(context) }
 
     Column(
         modifier = modifier
@@ -79,7 +82,7 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "v1.0.0 • by OFFpolice",
+                            text = "v$appVersion • by OFFpolice",
                             color = TextGray,
                             fontSize = 14.sp
                         )
@@ -121,7 +124,7 @@ fun AboutScreen(
 
                 SocialLinkItem(
                     label = "Telegram",
-                    url = "https://telegram.me/OFFpolice",
+                    url = "https://telegram.me/BroadcastOFF",
                     iconRes = R.drawable.ic_telegram,
                     iconTint = Color(0xFF29B6F6),
                     context = context
