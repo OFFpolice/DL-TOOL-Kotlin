@@ -1,9 +1,5 @@
 package com.offpolice.dltool
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -14,18 +10,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Download
@@ -39,53 +32,21 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.offpolice.dltool.notifications.DownloadNotificationHelper
-import com.offpolice.dltool.notifications.NotificationChannels
 import com.offpolice.dltool.ui.DownloadViewModel
 import com.offpolice.dltool.ui.screens.*
 import com.offpolice.dltool.ui.theme.*
 import com.offpolice.dltool.update.GitHubUpdateManager
-import com.offpolice.dltool.update.UpdateNotificationHelper
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: DownloadViewModel by viewModels()
-    private var skipSplashFromNotification = false
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleNotificationIntent(intent)
-    }
-
-    private fun handleNotificationIntent(intent: Intent?) {
-        if (intent == null) return
-
-        if (intent.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_APP_UPDATE, false)) {
-            skipSplashFromNotification = true
-            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_APP_UPDATE)
-            viewModel.openUpdateFromNotification()
-        }
-
-        if (intent.hasExtra(DownloadNotificationHelper.EXTRA_OPEN_TAB)) {
-            val targetTab = intent.getIntExtra(
-                DownloadNotificationHelper.EXTRA_OPEN_TAB,
-                DownloadNotificationHelper.TAB_DOWNLOAD
-            )
-            intent.removeExtra(DownloadNotificationHelper.EXTRA_OPEN_TAB)
-            skipSplashFromNotification = true
-            viewModel.requestNavigateToTab(targetTab)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleNotificationIntent(intent)
         setContent {
             val context = LocalContext.current
             val showAppUpdateDialog by viewModel.showAppUpdateDialog.collectAsState()
@@ -96,44 +57,14 @@ class MainActivity : ComponentActivity() {
             val needsInstallPermission by viewModel.needsInstallPermission.collectAsState()
             val pendingInstallApkFile by viewModel.pendingInstallApkFile.collectAsState()
 
-            var showNotificationRationale by remember { mutableStateOf(false) }
-
             val installPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) {
                 viewModel.retryInstallPendingApk()
             }
 
-            val notificationPermissionLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.RequestPermission()
-            ) { granted ->
-                context.getSharedPreferences(NotificationChannels.PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putBoolean(NotificationChannels.KEY_NOTIF_PERMISSION_ASKED, true)
-                    .apply()
-                if (granted) {
-                    viewModel.onNotificationPermissionGranted()
-                }
-            }
-
             MyApplicationTheme {
-                var showSplash by remember { mutableStateOf(!skipSplashFromNotification) }
-                var checkedInitialNotifPrompt by remember { mutableStateOf(false) }
-
-                LaunchedEffect(showSplash) {
-                    if (!showSplash && !checkedInitialNotifPrompt && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        checkedInitialNotifPrompt = true
-                        if (!NotificationChannels.isRuntimePermissionGranted(context)) {
-                            val prefs = context.getSharedPreferences(NotificationChannels.PREFS_NAME, Context.MODE_PRIVATE)
-                            val alreadyAsked = prefs.getBoolean(NotificationChannels.KEY_NOTIF_PERMISSION_ASKED, false)
-                            if (NotificationChannels.shouldShowRationale(context)) {
-                                showNotificationRationale = true
-                            } else if (!alreadyAsked) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
-                    }
-                }
+                var showSplash by remember { mutableStateOf(true) }
 
                 Crossfade(
                     targetState = showSplash,
@@ -145,24 +76,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         MainAppLayout(viewModel = viewModel)
                     }
-                }
-
-                if (showNotificationRationale) {
-                    NotificationRationaleDialog(
-                        onDismiss = {
-                            context.getSharedPreferences(NotificationChannels.PREFS_NAME, Context.MODE_PRIVATE)
-                                .edit()
-                                .putBoolean(NotificationChannels.KEY_NOTIF_PERMISSION_ASKED, true)
-                                .apply()
-                            showNotificationRationale = false
-                        },
-                        onConfirm = {
-                            showNotificationRationale = false
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
-                    )
                 }
 
                 if (showAppUpdateDialog && appUpdateInfo != null) {
@@ -189,89 +102,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NotificationRationaleDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(22.dp),
-        icon = {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(AccentBlue.copy(alpha = 0.16f), shape = CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsActive,
-                    contentDescription = "Разрешение на уведомления",
-                    tint = LightBlue,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        },
-        title = {
-            Text(
-                text = "Включить уведомления?",
-                color = TextWhite,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Text(
-                text = "DL-TOOL использует уведомления для отображения прогресса загрузок в фоне, быстрого открытия готовых файлов и оповещения о новых версиях приложения.",
-                color = TextGray,
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("confirm_notification_rationale_button")
-            ) {
-                Text("Разрешить", color = TextWhite, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("dismiss_notification_rationale_button")
-            ) {
-                Text("Позже", color = TextGray)
-            }
-        }
-    )
-}
-
-@Composable
 fun MainAppLayout(viewModel: DownloadViewModel) {
     val tabStack = remember { mutableStateListOf(0) }
     val selectedTab = tabStack.lastOrNull() ?: 0
-    val requestedTab by viewModel.requestedTabNavigation.collectAsState()
 
     fun selectTab(tab: Int) {
-        if (tab in 0..3 && selectedTab != tab) {
+        if (selectedTab != tab) {
             tabStack.add(tab)
-        }
-    }
-
-    LaunchedEffect(requestedTab) {
-        val target = requestedTab
-        if (target != null) {
-            selectTab(target)
-            viewModel.consumeTabNavigation()
         }
     }
 
