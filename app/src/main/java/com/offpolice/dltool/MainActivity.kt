@@ -9,8 +9,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -24,14 +28,18 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,49 +78,51 @@ class MainActivity : ComponentActivity() {
             }
 
             MyApplicationTheme {
-                var showSplash by remember { mutableStateOf(true) }
+                LiquidGlassBackground {
+                    var showSplash by remember { mutableStateOf(true) }
 
-                Crossfade(
-                    targetState = showSplash,
-                    animationSpec = tween(durationMillis = 400),
-                    label = "splash_crossfade"
-                ) { isSplash ->
-                    if (isSplash) {
-                        SplashScreen(onSplashFinished = { showSplash = false })
-                    } else {
-                        MainAppLayout(viewModel = viewModel)
-                    }
-                }
-
-                if (showAppUpdateDialog && appUpdateInfo != null) {
-                    val updateInfo = appUpdateInfo!!
-                    AppUpdateDialog(
-                        updateInfo = updateInfo,
-                        isDownloading = isDownloadingAppUpdate,
-                        downloadProgress = appUpdateDownloadProgress,
-                        progressText = appUpdateProgressText,
-                        needsInstallPermission = needsInstallPermission,
-                        hasPendingApk = pendingInstallApkFile?.exists() == true,
-                        onDismiss = { viewModel.dismissAppUpdateDialog() },
-                        onConfirmUpdate = { viewModel.downloadAndInstallAppUpdate() },
-                        onOpenInstallPermission = {
-                            installPermissionLauncher.launch(
-                                GitHubUpdateManager.createInstallUnknownAppsIntent(context)
-                            )
+                    Crossfade(
+                        targetState = showSplash,
+                        animationSpec = tween(durationMillis = 420),
+                        label = "splash_crossfade"
+                    ) { isSplash ->
+                        if (isSplash) {
+                            SplashScreen(onSplashFinished = { showSplash = false })
+                        } else {
+                            MainAppLayout(viewModel = viewModel)
                         }
-                    )
-                }
+                    }
 
-                if (showYtDlpUpdateDialog && ytDlpUpdateInfo != null) {
-                    val info = ytDlpUpdateInfo!!
-                    YtDlpUpdateDialog(
-                        updateInfo = info,
-                        isUpdating = isUpdatingYtDlp,
-                        updateProgress = ytDlpUpdateProgress,
-                        progressText = ytDlpUpdateProgressText,
-                        onDismiss = { viewModel.dismissYtDlpUpdateDialog() },
-                        onConfirmUpdate = { viewModel.installYtDlpUpdate() }
-                    )
+                    if (showAppUpdateDialog && appUpdateInfo != null) {
+                        val updateInfo = appUpdateInfo!!
+                        AppUpdateDialog(
+                            updateInfo = updateInfo,
+                            isDownloading = isDownloadingAppUpdate,
+                            downloadProgress = appUpdateDownloadProgress,
+                            progressText = appUpdateProgressText,
+                            needsInstallPermission = needsInstallPermission,
+                            hasPendingApk = pendingInstallApkFile?.exists() == true,
+                            onDismiss = { viewModel.dismissAppUpdateDialog() },
+                            onConfirmUpdate = { viewModel.downloadAndInstallAppUpdate() },
+                            onOpenInstallPermission = {
+                                installPermissionLauncher.launch(
+                                    GitHubUpdateManager.createInstallUnknownAppsIntent(context)
+                                )
+                            }
+                        )
+                    }
+
+                    if (showYtDlpUpdateDialog && ytDlpUpdateInfo != null) {
+                        val info = ytDlpUpdateInfo!!
+                        YtDlpUpdateDialog(
+                            updateInfo = info,
+                            isUpdating = isUpdatingYtDlp,
+                            updateProgress = ytDlpUpdateProgress,
+                            progressText = ytDlpUpdateProgressText,
+                            onDismiss = { viewModel.dismissYtDlpUpdateDialog() },
+                            onConfirmUpdate = { viewModel.installYtDlpUpdate() }
+                        )
+                    }
                 }
             }
         }
@@ -134,155 +144,220 @@ fun MainAppLayout(viewModel: DownloadViewModel) {
         tabStack.removeAt(tabStack.size - 1)
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            TelegramStyleBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = { selectTab(it) }
-            )
-        }
-    ) { innerPadding ->
-        Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Screen content extends edge-to-edge behind the floating Liquid Glass dock
+        AnimatedContent(
+            targetState = selectedTab,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = {
-                    if (targetState > initialState) {
-                        (slideInHorizontally { width -> width / 3 } + fadeIn(animationSpec = tween(250)))
-                            .togetherWith(slideOutHorizontally { width -> -width / 3 } + fadeOut(animationSpec = tween(200)))
-                    } else {
-                        (slideInHorizontally { width -> -width / 3 } + fadeIn(animationSpec = tween(250)))
-                            .togetherWith(slideOutHorizontally { width -> width / 3 } + fadeOut(animationSpec = tween(200)))
-                    }
-                },
-                label = "tab_content_transition"
-            ) { tab ->
-                when (tab) {
-                    0 -> DownloadScreen(viewModel = viewModel)
-                    1 -> HistoryScreen(viewModel = viewModel)
-                    2 -> AboutScreen()
-                    3 -> SettingsScreen(viewModel = viewModel)
+                .statusBarsPadding(),
+            transitionSpec = {
+                if (targetState > initialState) {
+                    (slideInHorizontally { width -> width / 4 } + fadeIn(animationSpec = tween(260)))
+                        .togetherWith(slideOutHorizontally { width -> -width / 4 } + fadeOut(animationSpec = tween(200)))
+                } else {
+                    (slideInHorizontally { width -> -width / 4 } + fadeIn(animationSpec = tween(260)))
+                        .togetherWith(slideOutHorizontally { width -> width / 4 } + fadeOut(animationSpec = tween(200)))
                 }
+            },
+            label = "tab_content_transition"
+        ) { tab ->
+            when (tab) {
+                0 -> DownloadScreen(viewModel = viewModel)
+                1 -> HistoryScreen(viewModel = viewModel)
+                2 -> AboutScreen()
+                3 -> SettingsScreen(viewModel = viewModel)
             }
         }
+
+        // Subtle atmospheric fade mask under floating glass dock for effortless legibility
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(110.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            DarkBgDeep.copy(alpha = 0.55f),
+                            DarkBgDeep.copy(alpha = 0.78f)
+                        )
+                    )
+                )
+        )
+
+        LiquidGlassBottomBar(
+            selectedTab = selectedTab,
+            onTabSelected = { selectTab(it) },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
+private data class NavDestination(
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val tag: String
+)
+
 @Composable
-fun TelegramStyleBottomBar(
+fun LiquidGlassBottomBar(
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val destinations = remember {
+        listOf(
+            NavDestination("Скачать", Icons.Filled.Download, Icons.Outlined.Download, "nav_download"),
+            NavDestination("Сохранено", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, "nav_saved"),
+            NavDestination("О нас", Icons.Filled.Info, Icons.Outlined.Info, "nav_about"),
+            NavDestination("Настройки", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
+        )
+    }
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 46.dp, end = 46.dp, bottom = 20.dp, top = 8.dp),
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 14.dp, top = 6.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        Surface(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 12.dp, shape = CircleShape, clip = false),
-            shape = CircleShape,
-            color = Color(0xFF1C2229),
-            tonalElevation = 6.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TelegramNavItem(
-                    label = "Скачать",
-                    selected = selectedTab == 0,
-                    selectedIcon = Icons.Filled.Download,
-                    unselectedIcon = Icons.Outlined.Download,
-                    onClick = { onTabSelected(0) }
+                .widthIn(max = 420.dp)
+                .height(66.dp)
+                .shadow(
+                    elevation = 22.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.65f),
+                    spotColor = OrbCyan.copy(alpha = 0.35f)
                 )
-                TelegramNavItem(
-                    label = "Сохранено",
-                    selected = selectedTab == 1,
-                    selectedIcon = Icons.Filled.Bookmark,
-                    unselectedIcon = Icons.Outlined.BookmarkBorder,
-                    onClick = { onTabSelected(1) }
-                )
-                TelegramNavItem(
-                    label = "О нас",
-                    selected = selectedTab == 2,
-                    selectedIcon = Icons.Filled.Info,
-                    unselectedIcon = Icons.Outlined.Info,
-                    onClick = { onTabSelected(2) }
-                )
-                TelegramNavItem(
-                    label = "Настройки",
-                    selected = selectedTab == 3,
-                    selectedIcon = Icons.Filled.Settings,
-                    unselectedIcon = Icons.Outlined.Settings,
-                    onClick = { onTabSelected(3) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.TelegramNavItem(
-    label: String,
-    selected: Boolean,
-    selectedIcon: ImageVector,
-    unselectedIcon: ImageVector,
-    onClick: () -> Unit
-) {
-    val activeCyanBlue = Color(0xFF33A9EE)
-    val activePillBgColor = Color(0xFF243B52)
-    val unselectedWhite = Color(0xFFFFFFFF)
-
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(0.92f)
+                .clip(CircleShape)
                 .background(
-                    color = if (selected) activePillBgColor else Color.Transparent,
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xB8182742),
+                            Color(0xCC0A1324)
+                        )
+                    )
+                )
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.04f),
+                            GlassCyanHighlight.copy(alpha = 0.09f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.1.dp,
+                    brush = liquidGlassBorderBrush(
+                        topAlpha = 0.56f,
+                        midAlpha = 0.14f,
+                        bottomAlpha = 0.28f,
+                        accentTint = GlassCyanHighlight
+                    ),
                     shape = CircleShape
                 )
-                .padding(vertical = 6.dp)
+                .padding(5.dp)
         ) {
-            Icon(
-                imageVector = if (selected) selectedIcon else unselectedIcon,
-                contentDescription = label,
-                tint = if (selected) activeCyanBlue else unselectedWhite,
-                modifier = Modifier.size(22.dp)
+            val itemWidth = maxWidth / destinations.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = itemWidth * selectedTab,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "liquid_nav_indicator"
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = label,
-                fontSize = 10.5.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) activeCyanBlue else unselectedWhite,
-                maxLines = 1
+
+            // Sliding luminous liquid glass pill indicator
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(itemWidth)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF38BDF8).copy(alpha = 0.34f),
+                                Color(0xFF2563EB).copy(alpha = 0.28f)
+                            )
+                        )
+                    )
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.24f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .border(
+                        width = 0.9.dp,
+                        brush = liquidGlassBorderBrush(
+                            topAlpha = 0.60f,
+                            midAlpha = 0.16f,
+                            bottomAlpha = 0.30f,
+                            accentTint = GlassCyanHighlight
+                        ),
+                        shape = CircleShape
+                    )
             )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                destinations.forEachIndexed { index, dest ->
+                    val isSelected = selectedTab == index
+                    val iconColor by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else TextGray.copy(alpha = 0.85f),
+                        animationSpec = tween(200),
+                        label = "nav_icon_tint"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .testTag(dest.tag)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onTabSelected(index) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                contentDescription = dest.label,
+                                tint = iconColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = dest.label,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = iconColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -12,10 +12,12 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
@@ -34,6 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,36 +77,39 @@ fun HistoryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(16.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                AppHeaderTitle()
-            }
+            AppHeaderTitle()
 
             AnimatedVisibility(
                 visible = downloads.isNotEmpty(),
                 enter = fadeIn() + expandHorizontally(),
                 exit = fadeOut() + shrinkHorizontally()
             ) {
-                TextButton(
+                GlassSecondaryButton(
                     onClick = { viewModel.clearHistory() },
-                    colors = ButtonDefaults.textButtonColors(contentColor = LightBlue),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("clear_history_button")
+                    shape = CircleShape,
+                    contentColor = LightBlue,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("clear_history_button")
                 ) {
-                    Text(text = "Очистить все", fontSize = 13.sp)
+                    Text(
+                        text = "Очистить все",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LightBlue
+                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Crossfade(
             targetState = downloads.isEmpty(),
@@ -112,42 +118,55 @@ fun HistoryScreen(
             modifier = Modifier.weight(1f)
         ) { isEmpty ->
             if (isEmpty) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 100.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Bookmark,
-                        contentDescription = "Сохранено",
-                        tint = StatusBlue,
-                        modifier = Modifier.size(52.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Сохраненных файлов пока нет",
-                        color = TextWhite,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Скачанные видео, аудио и обложки появятся здесь",
-                        color = TextGray,
-                        fontSize = 13.sp
-                    )
+                    GlassCard(
+                        shape = RoundedCornerShape(28.dp),
+                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 32.dp),
+                        modifier = Modifier.widthIn(max = 320.dp)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            GlassIconBadge(tint = AccentCyan, size = 64.dp, cornerRadius = 20.dp) {
+                                Icon(
+                                    imageVector = Icons.Default.Bookmark,
+                                    contentDescription = "Сохранено",
+                                    tint = LightBlue,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Сохраненных файлов пока нет",
+                                color = TextWhite,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Скачанные видео, аудио и обложки появятся здесь",
+                                color = TextGray,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 112.dp)
                 ) {
                     items(downloads, key = { it.id }) { item ->
                         SavedItemCard(
                             item = item,
-                            onClick = {
-                                openDownloadedFile(context, item)
-                            },
+                            onClick = { openDownloadedFile(context, item) },
                             onDelete = { viewModel.deleteItem(item.id) },
                             modifier = Modifier.animateItem()
                         )
@@ -164,69 +183,79 @@ private fun SavedMediaThumbnail(
     modifier: Modifier = Modifier
 ) {
     val bitmap = mediaInfo.previewBitmap
+    val shape = RoundedCornerShape(12.dp)
 
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier.clip(RoundedCornerShape(10.dp))
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(GlassBaseInset)
+            .border(1.dp, Color.White.copy(alpha = 0.20f), shape),
+        contentAlignment = Alignment.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = when (mediaInfo.mediaType) {
-                        SavedMediaType.IMAGE -> "Превью обложки"
-                        SavedMediaType.AUDIO -> "Обложка аудио"
-                        SavedMediaType.VIDEO -> "Превью видео"
-                    },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (mediaInfo.mediaType == SavedMediaType.VIDEO) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = when (mediaInfo.mediaType) {
+                    SavedMediaType.IMAGE -> "Превью обложки"
+                    SavedMediaType.AUDIO -> "Обложка аудио"
+                    SavedMediaType.VIDEO -> "Превью видео"
+                },
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (mediaInfo.mediaType == SavedMediaType.VIDEO) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.25f)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.28f)),
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = null,
-                            tint = TextWhite,
-                            modifier = Modifier.size(22.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-            } else {
-                val (icon, tint) = when (mediaInfo.mediaType) {
-                    SavedMediaType.AUDIO -> Icons.Default.Audiotrack to StatusGreen
-                    SavedMediaType.IMAGE -> Icons.Default.Image to LightBlue
-                    SavedMediaType.VIDEO -> Icons.Default.PlayArrow to StatusBlue
-                }
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(24.dp)
-                )
             }
+        } else {
+            val (icon, tint) = when (mediaInfo.mediaType) {
+                SavedMediaType.AUDIO -> Icons.Default.Audiotrack to StatusGreen
+                SavedMediaType.IMAGE -> Icons.Default.Image to LightBlue
+                SavedMediaType.VIDEO -> Icons.Default.PlayArrow to AccentCyan
+            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(24.dp)
+            )
+        }
 
-            if (mediaInfo.durationText.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color.Black.copy(alpha = 0.72f),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(3.dp)
-                ) {
-                    Text(
-                        text = mediaInfo.durationText,
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
+        if (mediaInfo.durationText.isNotEmpty()) {
+            Surface(
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+            ) {
+                Text(
+                    text = mediaInfo.durationText,
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                )
             }
         }
     }
@@ -268,102 +297,103 @@ fun SavedItemCard(
 
     val mediaInfo = mediaState.value
 
-    Card(
+    Row(
         modifier = modifier
             .fillMaxWidth()
+            .liquidGlass(
+                shape = RoundedCornerShape(18.dp),
+                baseTint = GlassBaseDark,
+                sheenAlpha = 0.11f,
+                bottomTintAlpha = 0.05f,
+                borderTopAlpha = 0.34f,
+                shadowElevation = 8.dp
+            )
             .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("saved_item_card_${item.id}"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SavedMediaThumbnail(
-                mediaInfo = mediaInfo,
-                modifier = Modifier.size(width = 74.dp, height = 52.dp)
+        SavedMediaThumbnail(
+            mediaInfo = mediaInfo,
+            modifier = Modifier.size(width = 76.dp, height = 54.dp)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title.ifEmpty { item.filename },
+                color = TextWhite,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 18.sp
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.height(5.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val statusLabel = when (item.status) {
+                    "COMPLETED" -> when (mediaInfo.mediaType) {
+                        SavedMediaType.AUDIO -> "Аудио"
+                        SavedMediaType.IMAGE -> "Обложка"
+                        SavedMediaType.VIDEO -> "Видео"
+                    }
+                    "FAILED" -> "Ошибка"
+                    else -> "Загрузка..."
+                }
+                val statusColor = when (item.status) {
+                    "COMPLETED" -> StatusGreen
+                    "FAILED" -> StatusRed
+                    else -> AccentCyan
+                }
+
                 Text(
-                    text = item.title.ifEmpty { item.filename },
-                    color = TextWhite,
-                    fontSize = 14.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 18.sp
+                    text = statusLabel,
+                    color = statusColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val statusLabel = when (item.status) {
-                        "COMPLETED" -> when (mediaInfo.mediaType) {
-                            SavedMediaType.AUDIO -> "Аудио"
-                            SavedMediaType.IMAGE -> "Обложка"
-                            SavedMediaType.VIDEO -> "Видео"
-                        }
-                        "FAILED" -> "Ошибка"
-                        else -> "Загрузка..."
-                    }
-                    val statusColor = when (item.status) {
-                        "COMPLETED" -> StatusGreen
-                        "FAILED" -> Color(0xFFFF5252)
-                        else -> StatusBlue
-                    }
-
-                    Text(
-                        text = statusLabel,
-                        color = statusColor,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    if (item.status == "COMPLETED") {
-                        if (mediaInfo.extension.isNotBlank()) {
-                            Text(text = " • ", color = TextGray, fontSize = 11.sp)
-                            Text(
-                                text = mediaInfo.extension.uppercase(),
-                                color = LightBlue,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-
-                        Text(text = " • ", color = TextGray, fontSize = 11.sp)
-                        val sizeText = when {
-                            mediaInfo.file == null -> "Файл не найден"
-                            mediaInfo.fileSizeBytes > 0L -> formatSavedFileSize(mediaInfo.fileSizeBytes)
-                            else -> "0 Б"
-                        }
+                if (item.status == "COMPLETED") {
+                    if (mediaInfo.extension.isNotBlank()) {
+                        Text(text = " • ", color = TextMuted, fontSize = 11.sp)
                         Text(
-                            text = sizeText,
-                            color = TextGray,
+                            text = mediaInfo.extension.uppercase(),
+                            color = LightBlue,
                             fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Medium
                         )
                     }
+
+                    Text(text = " • ", color = TextMuted, fontSize = 11.sp)
+                    val sizeText = when {
+                        mediaInfo.file == null -> "Файл не найден"
+                        mediaInfo.fileSizeBytes > 0L -> formatSavedFileSize(mediaInfo.fileSizeBytes)
+                        else -> "0 Б"
+                    }
+                    Text(
+                        text = sizeText,
+                        color = TextGray,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
+        }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.testTag("delete_saved_item_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Удалить",
-                    tint = TextGray,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.testTag("delete_saved_item_${item.id}")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "Удалить",
+                tint = TextGray,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

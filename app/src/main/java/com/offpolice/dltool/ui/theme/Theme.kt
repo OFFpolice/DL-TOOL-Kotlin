@@ -5,19 +5,28 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
+private val LiquidGlassColorScheme = darkColorScheme(
     primary = AccentBlue,
     onPrimary = Color.White,
+    primaryContainer = GlassBaseElevated,
+    onPrimaryContainer = TextWhite,
     secondary = LightBlue,
-    onSecondary = Color.White,
+    onSecondary = Color(0xFF041120),
+    secondaryContainer = GlassBaseDark,
+    onSecondaryContainer = TextWhite,
+    tertiary = AccentCyan,
+    onTertiary = Color(0xFF041120),
     background = DarkBg,
     onBackground = TextWhite,
-    surface = DarkCard,
+    surface = GlassBaseElevated,
     onSurface = TextWhite,
-    surfaceVariant = DarkButton,
-    onSurfaceVariant = TextWhite,
+    surfaceVariant = GlassBaseInset,
+    onSurfaceVariant = TextGray,
     outline = DarkBorder,
-    surfaceContainer = BottomNavBg
+    outlineVariant = GlassBorderSoft,
+    surfaceContainer = BottomNavBg,
+    error = StatusRed,
+    onError = Color.White
 )
 
 @Composable
@@ -25,7 +34,7 @@ fun MyApplicationTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = DarkColorScheme,
+        colorScheme = LiquidGlassColorScheme,
         typography = Typography,
         content = content
     )

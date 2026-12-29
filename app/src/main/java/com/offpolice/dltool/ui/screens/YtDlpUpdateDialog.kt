@@ -2,8 +2,8 @@ package com.offpolice.dltool.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,15 +56,12 @@ fun YtDlpUpdateDialog(
         onDismissRequest = { if (!isUpdating) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        GlassModalCard(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 500.dp)
                 .wrapContentHeight(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(28.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -75,16 +73,11 @@ fun YtDlpUpdateDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    GlassIconBadge(tint = AccentCyan, size = 48.dp, cornerRadius = 14.dp) {
                         Icon(
                             imageVector = Icons.Default.Terminal,
                             contentDescription = "Библиотека yt-dlp",
-                            tint = AccentBlue,
+                            tint = LightBlue,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -130,15 +123,15 @@ fun YtDlpUpdateDialog(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                GlassDivider()
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Version Comparison Inset Card
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                GlassInsetSurface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.055f),
+                    borderColor = Color.White.copy(alpha = 0.16f),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
@@ -166,9 +159,10 @@ fun YtDlpUpdateDialog(
 
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
-                                .background(AccentBlue.copy(alpha = 0.16f)),
+                                .background(AccentCyan.copy(alpha = 0.18f))
+                                .border(0.8.dp, AccentCyan.copy(alpha = 0.45f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -188,18 +182,11 @@ fun YtDlpUpdateDialog(
                                 color = LightBlue
                             )
                             Spacer(modifier = Modifier.height(3.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = AccentBlue.copy(alpha = 0.18f)
-                            ) {
-                                Text(
-                                    text = updateInfo.latestVersion,
-                                    fontSize = 14.sp,
-                                    color = LightBlue,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
+                            GlassStatusPill(
+                                text = updateInfo.latestVersion,
+                                textColor = LightBlue,
+                                tint = AccentCyan
+                            )
                         }
                     }
                 }
@@ -212,14 +199,16 @@ fun YtDlpUpdateDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (updateInfo.publishedAt.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            GlassInsetSurface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.055f),
+                                borderColor = Color.White.copy(alpha = 0.14f),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
@@ -242,14 +231,16 @@ fun YtDlpUpdateDialog(
                         }
 
                         if (sizeText.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            GlassInsetSurface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.055f),
+                                borderColor = Color.White.copy(alpha = 0.14f),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
@@ -276,11 +267,11 @@ fun YtDlpUpdateDialog(
                 // Release Notes (Link-free)
                 if (cleanedNotes.isNotBlank()) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    GlassInsetSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0x66040A16),
+                        borderColor = Color.White.copy(alpha = 0.14f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
@@ -288,16 +279,11 @@ fun YtDlpUpdateDialog(
                                 .padding(14.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(7.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                                GlassIconBadge(tint = AccentCyan, size = 26.dp, cornerRadius = 8.dp) {
                                     Icon(
                                         imageVector = Icons.Default.AutoAwesome,
                                         contentDescription = null,
-                                        tint = AccentBlue,
+                                        tint = LightBlue,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
@@ -332,11 +318,11 @@ fun YtDlpUpdateDialog(
                 // Download & Install Progress
                 if (isUpdating) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    GlassInsetSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.06f),
+                        borderColor = AccentCyan.copy(alpha = 0.36f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -362,15 +348,7 @@ fun YtDlpUpdateDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = AccentBlue,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
+                            GlassProgressBar(progress = animatedProgress, height = 7.dp)
                         }
                     }
                 }
@@ -384,49 +362,43 @@ fun YtDlpUpdateDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (!isUpdating) {
-                        OutlinedButton(
+                        GlassSecondaryButton(
                             onClick = onDismiss,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextGray),
+                            contentColor = TextGray,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("dismiss_ytdlp_update_button")
                         ) {
                             Text("Позже", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                     }
 
-                    Button(
+                    GlassPrimaryButton(
                         onClick = onConfirmUpdate,
                         enabled = !isUpdating && updateInfo.assetUrl.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1.45f)
-                            .height(48.dp)
                             .testTag("confirm_ytdlp_update_button")
                     ) {
                         if (isUpdating) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = TextWhite,
+                                color = Color.White,
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Установка...", color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Установка...", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Download,
                                 contentDescription = null,
-                                tint = TextWhite,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Обновить",
-                                color = TextWhite,
+                                color = Color.White,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )

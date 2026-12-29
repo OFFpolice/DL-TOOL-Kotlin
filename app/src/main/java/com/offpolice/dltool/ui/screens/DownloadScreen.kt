@@ -8,28 +8,31 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -73,146 +76,185 @@ fun DownloadScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
                     focusManager.clearFocus()
                 })
             }
-            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 112.dp)
     ) {
-        AppHeaderTitle()
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Card(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
+            AppHeaderTitle()
+            GlassStatusPill(
+                text = "1200+ сайтов",
+                textColor = LightBlue,
+                tint = AccentCyan
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .align(Alignment.CenterHorizontally),
+            shape = RoundedCornerShape(26.dp),
+            contentPadding = PaddingValues(18.dp)
+        ) {
+            Text(
+                text = "Вставьте ссылку на медиа",
+                color = TextGray,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+            )
+
+            GlassInsetSurface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0x80040A16),
+                borderColor = if (urlVal.isNotEmpty()) AccentCyan.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedTextField(
+                TextField(
                     value = urlVal,
                     onValueChange = { viewModel.onUrlChange(it) },
                     placeholder = {
                         Text(
-                            text = "Введите ссылку",
-                            color = TextGray,
+                            text = "https://...",
+                            color = TextMuted,
                             fontSize = 15.sp
                         )
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(60.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.background,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.background,
-                        disabledContainerColor = MaterialTheme.colorScheme.background,
-                        focusedTextColor = TextWhite,
-                        unfocusedTextColor = TextWhite,
-                        focusedIndicatorColor = StatusBlue,
-                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
-                        cursorColor = StatusBlue
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Link,
+                            contentDescription = null,
+                            tint = if (urlVal.isNotEmpty()) AccentCyan else TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
                     trailingIcon = if (urlVal.isNotEmpty()) {
                         {
-                            IconButton(onClick = { viewModel.onUrlChange("") }) {
+                            IconButton(
+                                onClick = { viewModel.onUrlChange("") },
+                                modifier = Modifier.testTag("clear_url_button")
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Очистить",
-                                    tint = TextGray
+                                    tint = TextGray,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     } else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .testTag("url_input_field"),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        focusedTextColor = TextWhite,
+                        unfocusedTextColor = TextWhite,
+                        cursorColor = AccentCyan
+                    ),
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         keyboardController?.hide()
                         viewModel.downloadVideo()
                     })
                 )
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = clipboard.primaryClip
-                            if (clip != null && clip.itemCount > 0) {
-                                val text = clip.getItemAt(0).text?.toString()?.trim() ?: ""
-                                if (text.startsWith("http://") || text.startsWith("https://") || text.startsWith("HTTP://") || text.startsWith("HTTPS://")) {
-                                    viewModel.onUrlChange(text)
-                                    if (viewModel.urlInput.value == text) {
-                                        Toast.makeText(context, "Вставлено из буфера", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "Ссылка содержит недопустимые символы или эмодзи", Toast.LENGTH_SHORT).show()
-                                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GlassSecondaryButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = clipboard.primaryClip
+                        if (clip != null && clip.itemCount > 0) {
+                            val text = clip.getItemAt(0).text?.toString()?.trim() ?: ""
+                            if (text.startsWith("http://") || text.startsWith("https://") || text.startsWith("HTTP://") || text.startsWith("HTTPS://")) {
+                                viewModel.onUrlChange(text)
+                                if (viewModel.urlInput.value == text) {
+                                    Toast.makeText(context, "Вставлено из буфера", Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, "Ссылка должна начинаться с http:// или https://", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Ссылка содержит недопустимые символы или эмодзи", Toast.LENGTH_SHORT).show()
                                 }
                             } else {
-                                Toast.makeText(context, "Буфер обмена пуст", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Ссылка должна начинаться с http:// или https://", Toast.LENGTH_SHORT).show()
                             }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .padding(end = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        shape = RoundedCornerShape(30.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp)
-                    ) {
+                        } else {
+                            Toast.makeText(context, "Буфер обмена пуст", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("paste_url_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentPaste,
+                        contentDescription = "Вставить",
+                        tint = TextWhite,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Вставить",
+                        color = TextWhite,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                GlassPrimaryButton(
+                    onClick = {
+                        keyboardController?.hide()
+                        viewModel.downloadVideo()
+                    },
+                    enabled = !loadingState && !isDownloading,
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .testTag("start_download_button")
+                ) {
+                    if (loadingState && !isDownloading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
                         Icon(
-                            imageVector = Icons.Default.ContentPaste,
-                            contentDescription = "Paste",
-                            tint = TextWhite,
+                            imageVector = Icons.Default.Download,
+                            contentDescription = "Скачать",
+                            tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Вставить", color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    }
-
-                    Button(
-                        onClick = {
-                            keyboardController?.hide()
-                            viewModel.downloadVideo()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .padding(start = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                        shape = RoundedCornerShape(30.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        enabled = !loadingState && !isDownloading
-                    ) {
-                        if (loadingState && !isDownloading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = TextWhite,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Download,
-                                contentDescription = "Download",
-                                tint = TextWhite,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Скачать", color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Text(
+                            text = "Скачать",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -223,90 +265,101 @@ fun DownloadScreen(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+            ) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Card(
+                GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, StatusBlue.copy(alpha = 0.5f))
+                    shape = RoundedCornerShape(22.dp),
+                    borderAccent = AccentCyan,
+                    borderTopAlpha = 0.54f,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
+                            GlassIconBadge(tint = AccentCyan, size = 40.dp, cornerRadius = 12.dp) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = StatusBlue,
-                                    strokeWidth = 2.dp
+                                    color = AccentCyan,
+                                    trackColor = Color.White.copy(alpha = 0.14f),
+                                    strokeWidth = 2.2.dp
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = activeTitle.ifEmpty { "Загрузка..." },
-                                        color = TextWhite,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = activeProgressText.ifEmpty { "Скачивание видео..." },
-                                        color = TextGray,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
-
-                            IconButton(
-                                onClick = { viewModel.cancelDownload() },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Отмена загрузки",
-                                    tint = TextGray
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = activeTitle.ifEmpty { "Загрузка..." },
+                                    color = TextWhite,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = activeProgressText.ifEmpty { "Скачивание видео..." },
+                                    color = TextGray,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (animatedProgress > 0f) {
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = AccentBlue,
-                                trackColor = MaterialTheme.colorScheme.background
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = AccentBlue,
-                                trackColor = MaterialTheme.colorScheme.background
+                        IconButton(
+                            onClick = { viewModel.cancelDownload() },
+                            modifier = Modifier.testTag("cancel_active_download_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Отмена загрузки",
+                                tint = TextGray,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    if (animatedProgress > 0f) {
+                        GlassProgressBar(progress = animatedProgress, height = 7.dp)
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(Color.White.copy(alpha = 0.08f), CircleShape),
+                            color = AccentCyan,
+                            trackColor = Color.Transparent
+                        )
+                    }
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Subtle glass capability pills row for balanced visual rhythm
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .align(Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            GlassStatusPill(text = "Видео 4K", textColor = TextGray, tint = Color.White)
+            GlassStatusPill(text = "Аудио M4A", textColor = TextGray, tint = Color.White)
+            GlassStatusPill(text = "Обложки", textColor = TextGray, tint = Color.White)
         }
 
         videoInfo?.let { info ->
@@ -324,17 +377,30 @@ fun DownloadScreen(
 @Composable
 fun AppHeaderTitle() {
     val annotatedTitle = buildAnnotatedString {
-        withStyle(style = SpanStyle(color = StatusBlue, fontWeight = FontWeight.Bold)) {
+        withStyle(
+            style = SpanStyle(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF7DD3FC), Color(0xFF38BDF8), Color(0xFF2563EB))
+                ),
+                fontWeight = FontWeight.Black
+            )
+        ) {
             append("DL ")
         }
-        withStyle(style = SpanStyle(color = TextWhite, fontWeight = FontWeight.Bold)) {
+        withStyle(
+            style = SpanStyle(
+                color = TextWhite,
+                fontWeight = FontWeight.Black
+            )
+        ) {
             append("TOOL")
         }
     }
     Text(
         text = annotatedTitle,
-        fontSize = 26.sp,
+        fontSize = 27.sp,
         fontWeight = FontWeight.Black,
-        modifier = Modifier.padding(vertical = 12.dp)
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(vertical = 10.dp)
     )
 }

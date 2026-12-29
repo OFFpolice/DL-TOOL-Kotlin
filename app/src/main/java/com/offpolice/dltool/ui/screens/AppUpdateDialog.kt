@@ -2,9 +2,9 @@ package com.offpolice.dltool.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,15 +69,12 @@ fun AppUpdateDialog(
         onDismissRequest = { if (!isDownloading) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        GlassModalCard(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 500.dp)
                 .wrapContentHeight(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(28.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -89,27 +86,32 @@ fun AppUpdateDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        modifier = Modifier.size(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF33A9EE).copy(alpha = 0.28f))
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                width = 1.dp,
+                                brush = liquidGlassBorderBrush(
+                                    topAlpha = 0.56f,
+                                    midAlpha = 0.14f,
+                                    bottomAlpha = 0.28f
+                                ),
+                                shape = RoundedCornerShape(14.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_launcher_background),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_download_foreground_vector),
-                                contentDescription = "Иконка DL-TOOL",
-                                modifier = Modifier.requiredSize(73.dp)
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_background),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_download_foreground_vector),
+                            contentDescription = "Иконка DL-TOOL",
+                            modifier = Modifier.requiredSize(76.dp)
+                        )
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -153,15 +155,15 @@ fun AppUpdateDialog(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                GlassDivider()
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Version Comparison Inset Card
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                GlassInsetSurface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.055f),
+                    borderColor = Color.White.copy(alpha = 0.16f),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
@@ -189,9 +191,10 @@ fun AppUpdateDialog(
 
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
-                                .background(AccentBlue.copy(alpha = 0.16f)),
+                                .background(AccentCyan.copy(alpha = 0.18f))
+                                .border(0.8.dp, AccentCyan.copy(alpha = 0.45f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -211,18 +214,11 @@ fun AppUpdateDialog(
                                 color = LightBlue
                             )
                             Spacer(modifier = Modifier.height(3.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = AccentBlue.copy(alpha = 0.18f)
-                            ) {
-                                Text(
-                                    text = "v$latestVer",
-                                    fontSize = 14.sp,
-                                    color = LightBlue,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
+                            GlassStatusPill(
+                                text = "v$latestVer",
+                                textColor = LightBlue,
+                                tint = AccentCyan
+                            )
                         }
                     }
                 }
@@ -235,14 +231,16 @@ fun AppUpdateDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (updateInfo.publishedAt.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            GlassInsetSurface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.055f),
+                                borderColor = Color.White.copy(alpha = 0.14f),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
@@ -265,14 +263,16 @@ fun AppUpdateDialog(
                         }
 
                         if (sizeText.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            GlassInsetSurface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.055f),
+                                borderColor = Color.White.copy(alpha = 0.14f),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
@@ -299,11 +299,11 @@ fun AppUpdateDialog(
                 // Release Notes (Link-free)
                 if (cleanedNotes.isNotBlank()) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    GlassInsetSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0x66040A16),
+                        borderColor = Color.White.copy(alpha = 0.14f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
@@ -311,16 +311,11 @@ fun AppUpdateDialog(
                                 .padding(14.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(7.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                                GlassIconBadge(tint = AccentCyan, size = 26.dp, cornerRadius = 8.dp) {
                                     Icon(
                                         imageVector = Icons.Default.AutoAwesome,
                                         contentDescription = null,
-                                        tint = AccentBlue,
+                                        tint = LightBlue,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
@@ -355,11 +350,11 @@ fun AppUpdateDialog(
                 // Download Progress
                 if (isDownloading) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    GlassInsetSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.06f),
+                        borderColor = AccentCyan.copy(alpha = 0.36f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -381,15 +376,7 @@ fun AppUpdateDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = AccentBlue,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
+                            GlassProgressBar(progress = animatedProgress, height = 7.dp)
                         }
                     }
                 }
@@ -397,11 +384,11 @@ fun AppUpdateDialog(
                 // Install Permission Notice
                 if (needsInstallPermission) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = AccentBlue.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
+                    GlassInsetSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = AccentBlue.copy(alpha = 0.16f),
+                        borderColor = AccentCyan.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -433,14 +420,11 @@ fun AppUpdateDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (!isDownloading) {
-                        OutlinedButton(
+                        GlassSecondaryButton(
                             onClick = onDismiss,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextGray),
+                            contentColor = TextGray,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("dismiss_app_update_button")
                         ) {
                             Text("Позже", fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -448,54 +432,48 @@ fun AppUpdateDialog(
                     }
 
                     if (needsInstallPermission) {
-                        Button(
+                        GlassPrimaryButton(
                             onClick = onOpenInstallPermission,
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1.45f)
-                                .height(48.dp)
                                 .testTag("grant_install_permission_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Security,
                                 contentDescription = null,
-                                tint = TextWhite,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Разрешить", color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Разрешить", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        Button(
+                        GlassPrimaryButton(
                             onClick = onConfirmUpdate,
                             enabled = !isDownloading && updateInfo.apkUrl.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1.45f)
-                                .height(48.dp)
                                 .testTag("confirm_app_update_button")
                         ) {
                             if (isDownloading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    color = TextWhite,
+                                    color = Color.White,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Загрузка...", color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Загрузка...", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.Download,
                                     contentDescription = null,
-                                    tint = TextWhite,
+                                    tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (hasPendingApk) "Установить APK" else "Обновить",
-                                    color = TextWhite,
+                                    color = Color.White,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )

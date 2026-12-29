@@ -2,13 +2,15 @@ package com.offpolice.dltool.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -58,13 +60,32 @@ fun VideoInfoDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Color(0xE00A1426),
         contentColor = TextWhite,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        scrimColor = Color.Black.copy(alpha = 0.58f),
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.outline
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.14f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .padding(top = 12.dp, bottom = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.32f))
+                )
+            }
         },
         modifier = Modifier.testTag("video_preview_modal_sheet")
     ) {
@@ -75,12 +96,12 @@ fun VideoInfoDialog(
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp)
         ) {
-            // Video Info Preview Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            // Video Info Glass Card
+            GlassInsetSurface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White.copy(alpha = 0.06f),
+                borderColor = Color.White.copy(alpha = 0.18f),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
@@ -93,7 +114,8 @@ fun VideoInfoDialog(
                             .width(116.dp)
                             .height(72.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(GlassBaseInset)
+                            .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         if (videoInfo.thumbnail.isNotEmpty()) {
@@ -110,7 +132,7 @@ fun VideoInfoDialog(
                                         Brush.verticalGradient(
                                             colors = listOf(
                                                 Color.Transparent,
-                                                Color.Black.copy(alpha = 0.45f)
+                                                Color.Black.copy(alpha = 0.48f)
                                             )
                                         )
                                     )
@@ -119,15 +141,15 @@ fun VideoInfoDialog(
                             Icon(
                                 imageVector = Icons.Default.PlayCircle,
                                 contentDescription = null,
-                                tint = AccentBlue,
+                                tint = AccentCyan,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
 
                         if (videoInfo.duration.isNotEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color.Black.copy(alpha = 0.72f),
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.68f),
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(5.dp)
@@ -137,7 +159,7 @@ fun VideoInfoDialog(
                                     color = Color.White,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -186,8 +208,9 @@ fun VideoInfoDialog(
             Text(
                 text = "Выберите качество",
                 color = TextGray,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 2.dp)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -213,98 +236,81 @@ fun VideoInfoDialog(
                     val isSelected = option.formatId == selectedOption.formatId
                     val isThumb = option.formatId == "thumbnail"
 
-                    val cardBg by animateColorAsState(
-                        targetValue = if (isSelected) AccentBlue.copy(alpha = 0.18f) else MaterialTheme.colorScheme.background,
-                        animationSpec = tween(150),
+                    val tileBg by animateColorAsState(
+                        targetValue = if (isSelected) AccentCyan.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.055f),
+                        animationSpec = tween(160),
                         label = "format_bg"
                     )
-
-                    val borderColor by animateColorAsState(
-                        targetValue = if (isSelected) AccentBlue else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                        animationSpec = tween(150),
+                    val tileBorder by animateColorAsState(
+                        targetValue = if (isSelected) AccentCyan.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
+                        animationSpec = tween(160),
                         label = "format_border"
                     )
 
-                    Surface(
-                        onClick = { selectedOption = option },
-                        shape = RoundedCornerShape(14.dp),
-                        color = cardBg,
-                        border = BorderStroke(if (isSelected) 1.8.dp else 1.dp, borderColor),
+                    val tileShape = RoundedCornerShape(16.dp)
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("format_option_${option.ext}_${option.label}")
+                            .heightIn(min = 54.dp)
+                            .clip(tileShape)
+                            .background(tileBg)
+                            .border(width = if (isSelected) 1.4.dp else 1.dp, color = tileBorder, shape = tileShape)
+                            .clickable { selectedOption = option }
+                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                            .testTag("format_option_${option.ext}_${option.label}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            when {
-                                                option.isAudio -> StatusGreen.copy(alpha = 0.15f)
-                                                isThumb -> LightBlue.copy(alpha = 0.18f)
-                                                isSelected -> AccentBlue.copy(alpha = 0.25f)
-                                                else -> MaterialTheme.colorScheme.surface
-                                            }
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = when {
-                                            option.isAudio -> Icons.Default.Audiotrack
-                                            isThumb -> Icons.Default.Image
-                                            else -> Icons.Default.Movie
-                                        },
-                                        contentDescription = null,
-                                        tint = when {
-                                            option.isAudio -> StatusGreen
-                                            isThumb -> LightBlue
-                                            isSelected -> AccentBlue
-                                            else -> LightBlue
-                                        },
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-
-                                Column {
-                                    Text(
-                                        text = option.label,
-                                        color = TextWhite,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (option.size.isNotEmpty()) "${option.ext.uppercase()} • ${option.size}" else option.ext.uppercase(),
-                                        color = if (isSelected) LightBlue else TextGray,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            val badgeTint = when {
+                                option.isAudio -> StatusGreen
+                                isThumb -> LightBlue
+                                isSelected -> AccentCyan
+                                else -> LightBlue
                             }
-
-                            if (isSelected) {
+                            GlassIconBadge(tint = badgeTint, size = 32.dp, cornerRadius = 10.dp) {
                                 Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = "Выбрано",
-                                    tint = AccentBlue,
-                                    modifier = Modifier.size(18.dp)
+                                    imageVector = when {
+                                        option.isAudio -> Icons.Default.Audiotrack
+                                        isThumb -> Icons.Default.Image
+                                        else -> Icons.Default.Movie
+                                    },
+                                    contentDescription = null,
+                                    tint = badgeTint,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
+
+                            Column {
+                                Text(
+                                    text = option.label,
+                                    color = TextWhite,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (option.size.isNotEmpty()) "${option.ext.uppercase()} • ${option.size}" else option.ext.uppercase(),
+                                    color = if (isSelected) LightBlue else TextGray,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Выбрано",
+                                tint = AccentCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
@@ -317,20 +323,17 @@ fun VideoInfoDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
+                GlassSecondaryButton(
                     onClick = { dismissSheet() },
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
                         .testTag("cancel_preview_button"),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextGray),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    contentColor = TextGray
                 ) {
-                    Text("Отмена", fontSize = 14.sp)
+                    Text("Отмена", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
 
-                Button(
+                GlassPrimaryButton(
                     onClick = {
                         val chosen = selectedOption
                         scope.launch {
@@ -338,23 +341,20 @@ fun VideoInfoDialog(
                             onConfirmDownload(chosen)
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
-                        .weight(1.5f)
-                        .height(48.dp)
+                        .weight(1.45f)
                         .testTag("confirm_download_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
                         contentDescription = "Скачать",
-                        tint = TextWhite,
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Скачать",
-                        color = TextWhite,
+                        color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
