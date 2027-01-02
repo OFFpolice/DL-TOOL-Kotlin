@@ -85,18 +85,7 @@ fun DownloadScreen(
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp, bottom = 112.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppHeaderTitle()
-            GlassStatusPill(
-                text = "1200+ сайтов",
-                textColor = LightBlue,
-                tint = AccentCyan
-            )
-        }
+        AppHeaderTitle()
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -108,14 +97,6 @@ fun DownloadScreen(
             shape = RoundedCornerShape(26.dp),
             contentPadding = PaddingValues(18.dp)
         ) {
-            Text(
-                text = "Вставьте ссылку на медиа",
-                color = TextGray,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
-            )
-
             GlassInsetSurface(
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0x80040A16),
@@ -127,7 +108,7 @@ fun DownloadScreen(
                     onValueChange = { viewModel.onUrlChange(it) },
                     placeholder = {
                         Text(
-                            text = "https://...",
+                            text = "Вставьте ссылку на медиа",
                             color = TextMuted,
                             fontSize = 15.sp
                         )
@@ -345,21 +326,6 @@ fun DownloadScreen(
                     }
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Subtle glass capability pills row for balanced visual rhythm
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 600.dp)
-                .align(Alignment.CenterHorizontally),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-        ) {
-            GlassStatusPill(text = "Видео 4K", textColor = TextGray, tint = Color.White)
-            GlassStatusPill(text = "Аудио M4A", textColor = TextGray, tint = Color.White)
-            GlassStatusPill(text = "Обложки", textColor = TextGray, tint = Color.White)
         }
 
         videoInfo?.let { info ->
